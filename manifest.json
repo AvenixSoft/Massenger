@@ -5,8 +5,9 @@
   "start_url": "/Massenger/",
   "scope": "/Massenger/",
   "display": "standalone",
-  "background_color": "#0a0a0f",
-  "theme_color": "#2563EB",
+  "display_override": ["standalone", "fullscreen"],
+  "background_color": "#131313",
+  "theme_color": "#131313",
   "orientation": "portrait-primary",
   "icons": [
     {
