@@ -13422,69 +13422,12 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
   }
 }
 
-/* ================================================================
-   AVENIX · iOS 26/27 STANDALONE EDGE + WEBKIT GLASS REPAIR
-   New Home Screen installs use an opaque status bar. Existing
-   translucent installs get a full-height document workaround and a
-   solid status-bar underlay so the system blur cannot wash the header.
-   ================================================================ */
+/* iOS: keep interactive content inside the actual viewport. A physical
+   screen size is not a reliable viewport measurement (status bars and
+   browser chrome can account for the difference). Paint edges using the
+   theme canvas; safe-area insets provide the only content clearance. */
 :root{--ios-standalone-extra:0px;}
-/* Let the root/background continue behind browser chrome. The app's
-   interactive layout still uses 100dvh; this only paints the canvas. */
-@supports (height:100lvh){
-  html,body{min-height:100lvh;}
-  .glass-backdrop{height:100lvh;bottom:auto;}
-}
-/* WebKit 301108: a black-translucent Home Screen app can be laid out
-   one status-bar short. A screen-tall document asks WebKit for the
-   full viewport; the lvh cap prevents ordinary page scrolling. */
-html.avenix-ios-standalone{
-  min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)));
-}
-html.avenix-ios-short-viewport,
-html.avenix-ios-short-viewport body{
-  min-height:calc(100dvh + var(--ios-standalone-extra,0px));
-}
-html.avenix-ios-short-viewport body{
-  height:calc(100dvh + var(--ios-standalone-extra,0px))!important;
-}
-html.avenix-ios-short-viewport .app,
-html.avenix-ios-short-viewport .auth-screen{
-  height:calc(var(--app-height,100dvh) + var(--ios-standalone-extra,0px))!important;
-  max-height:calc(var(--app-height,100dvh) + var(--ios-standalone-extra,0px))!important;
-}
-html.avenix-ios-short-viewport .glass-backdrop{
-  height:calc(100dvh + var(--ios-standalone-extra,0px));
-}
-@media (max-width:768px), (max-width:932px) and (max-height:480px) and (orientation:landscape){
-  html.avenix-ios-short-viewport .sidebar,
-  html.avenix-ios-short-viewport .chat-window{
-    height:calc(var(--app-height,100dvh) + var(--ios-standalone-extra,0px));
-    max-height:calc(var(--app-height,100dvh) + var(--ios-standalone-extra,0px));
-  }
-}
-/* The keyboard owns the visual height while it is open; do not add the
-   standalone bottom extension to the keyboard-sized shell. */
-html.avenix-keyboard-open{--ios-standalone-extra:0px!important;}
-
-/* Older installs cached black-translucent at install time. Keep all UI
-   below the system's ~35px Liquid Glass edge-effect ramp and provide an
-   opaque full-width strip for WebKit's status-bar color extension. */
-html.avenix-ios-legacy-standalone{
-  --safe-top:calc(env(safe-area-inset-top,0px) + 38px);
-}
 .ios-status-fill{display:none;}
-html.avenix-ios-legacy-standalone .ios-status-fill{
-  display:block;
-  position:fixed;
-  top:0;left:0;right:0;
-  height:calc(var(--safe-top) + 2px);
-  background:var(--bg,#131313);
-  z-index:1400;
-  pointer-events:none;
-}
-html[data-theme="light"].avenix-ios-legacy-standalone .ios-status-fill{background:#F3F5F9;}
-html[data-theme="glass"].avenix-ios-legacy-standalone .ios-status-fill{background:#050507;}
 
 /* The dock belongs to the bottom safe edge, not to an extra floating
    margin. The safe-area inset itself is the Home Indicator clearance. */
@@ -28206,18 +28149,10 @@ document.addEventListener('visibilitychange', () => {
       root.style.setProperty('--ios-standalone-extra', '0px');
       return;
     }
-    var insets = safeProbe();
-    var legacy = insets.top > 0;
-    root.classList.toggle('avenix-ios-legacy-standalone', legacy);
-    var screenLong = Math.max(window.screen ? screen.width || 0 : 0,
-                              window.screen ? screen.height || 0 : 0);
-    var viewportLong = Math.max(window.innerWidth || 0, window.innerHeight || 0);
-    var missing = Math.round(screenLong - viewportLong);
-    /* Only translucent installs can have the WebKit short-viewport
-       signature. Opaque installs legitimately begin below the status bar. */
-    var extra = legacy && missing > 1 && missing <= 140 ? missing : 0;
-    root.classList.toggle('avenix-ios-short-viewport', extra > 0);
-    root.style.setProperty('--ios-standalone-extra', extra + 'px');
+    // Never enlarge the interactive shell using screen dimensions: on iOS
+    // the difference may be system chrome, and doing so clips the dock.
+    root.classList.remove('avenix-ios-legacy-standalone', 'avenix-ios-short-viewport');
+    root.style.setProperty('--ios-standalone-extra', '0px');
   }
   if (document.body) apply();
   else document.addEventListener('DOMContentLoaded', apply, { once:true });
@@ -28230,5 +28165,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64d09038f97c07b',t:'MTc5NjQxMDYyOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64d09038f97c07b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64d8011f8a0c953',t:'MTc5NjQxNTUwNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64d8011f8a0c953',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
