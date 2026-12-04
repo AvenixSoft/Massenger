@@ -16,7 +16,7 @@
     var metaStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
     if (metaStatus) metaStatus.setAttribute('content', dark ? 'black-translucent' : 'default');
     var metaColor = document.querySelector('meta[name="theme-color"]');
-    if (metaColor) metaColor.setAttribute('content', theme === 'light' ? '#F3F5F9' : theme === 'glass' ? '#050507' : '#131313');
+    if (metaColor) metaColor.setAttribute('content', theme === 'light' ? '#F4F5F9' : theme === 'glass' ? '#050507' : '#131313');
     var metaScheme = document.querySelector('meta[name="color-scheme"]');
     if (!metaScheme) {
       metaScheme = document.createElement('meta');
@@ -24,7 +24,10 @@
       (document.head || document.documentElement).appendChild(metaScheme);
     }
     metaScheme.setAttribute('content', dark ? 'dark' : 'light');
-    if (document.documentElement) document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    if (document.documentElement) {
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      document.documentElement.style.backgroundColor = dark ? '#131313' : '#F4F5F9';
+    }
   } catch (_) {}
   try {
     var supportsDvh = !!(window.CSS && CSS.supports && CSS.supports('height', '100dvh'));
@@ -90,6 +93,7 @@
   /* Floating mobile dock: pill height and the gap it keeps from the screen edge */
   --mnav-h:58px;
   --mnav-gap:12px;
+  --avenix-canvas-bg:#131313;
 }
 [data-theme="light"]{
   --primary:#2563EB;--primary-dark:#1d4ed8;--primary-light:#3b82f6;
@@ -105,6 +109,7 @@
   --surface:#ffffff;--surface2:#f1f3f8;
   --blue-glow:rgba(37,99,235,0.08);
   --gray:#eceef3;--white:#181b25;
+  --avenix-canvas-bg:var(--bg);
 }
 [data-theme="light"] .message-row.sent .bubble{color:var(--bubble-sent-text,#0f3a66);}
 [data-theme="light"] .message-row.sent .msg-time{color:#5b8fb3;}
@@ -6127,10 +6132,13 @@ body{touch-action:manipulation;}
   --home-canvas:#131313;
   --home-panel:#131313;
 }
+/* Canvas follows the theme: dark/glass keep the #131313 home canvas;
+   light uses the light page colour so no black edge can ever show in
+   a light install (notch area, home indicator, overscroll bounce). */
 html,
 body,
 #app{
-  background:#131313;
+  background:var(--avenix-canvas-bg,#131313);
 }
 #app .sidebar,
 [data-theme="glass"] #app .sidebar{
@@ -28222,6 +28230,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64d09038f97c07b',t:'MTc5NjQxMDYyOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64d09038f97c07b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
