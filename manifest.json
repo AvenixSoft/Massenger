@@ -1,6 +1,6 @@
 {
   "name": "Avenix Massenger",
-  "short_name": "Avenix",
+  "short_name": "Massenger",
   "description": "Avenix Massenger - Real-time chat app",
   "start_url": "/Massenger/",
   "scope": "/Massenger/",
