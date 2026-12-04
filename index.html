@@ -3,6 +3,59 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<script>
+/* Runs before first paint: theme-aware PWA chrome (status bar / theme
+   colour / colour scheme) and a real-viewport fallback for WebKit
+   versions without dynamic viewport units (100dvh), so the shell and
+   modal panes are always sized to what is actually visible. */
+(function(){
+  try {
+    var theme = 'dark';
+    try { theme = localStorage.getItem('appTheme') || 'dark'; } catch (_) {}
+    var dark = theme !== 'light';
+    var metaStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+    if (metaStatus) metaStatus.setAttribute('content', dark ? 'black-translucent' : 'default');
+    var metaColor = document.querySelector('meta[name="theme-color"]');
+    if (metaColor) metaColor.setAttribute('content', theme === 'light' ? '#F3F5F9' : theme === 'glass' ? '#050507' : '#131313');
+    var metaScheme = document.querySelector('meta[name="color-scheme"]');
+    if (!metaScheme) {
+      metaScheme = document.createElement('meta');
+      metaScheme.setAttribute('name', 'color-scheme');
+      (document.head || document.documentElement).appendChild(metaScheme);
+    }
+    metaScheme.setAttribute('content', dark ? 'dark' : 'light');
+    if (document.documentElement) document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  } catch (_) {}
+  try {
+    var supportsDvh = !!(window.CSS && CSS.supports && CSS.supports('height', '100dvh'));
+    if (supportsDvh) return;
+    var root = document.documentElement;
+    if (!root) return;
+    root.classList.add('avenix-no-dvh');
+    var lastH = 0;
+    var measure = function() {
+      var kv = document.documentElement.classList.contains('avenix-keyboard-open');
+      if (kv) return; /* the keyboard owns the visual height */
+      var vv = window.visualViewport;
+      var h = (vv && vv.height) ? vv.height : window.innerHeight;
+      if (h > 0 && Math.abs(h - lastH) > 3) {
+        lastH = h;
+        root.style.setProperty('--avenix-viewport-h', Math.round(h) + 'px');
+        root.style.setProperty('--app-height', Math.round(h) + 'px');
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', measure);
+    measure();
+    window.addEventListener('resize', measure, { passive: true });
+    window.addEventListener('orientationchange', function() { setTimeout(measure, 80); setTimeout(measure, 350); }, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', measure, { passive: true });
+      window.visualViewport.addEventListener('scroll', measure, { passive: true });
+    }
+  } catch (_) {}
+})();
+</script>
+
 <title>Avenix Messenger - Beta</title>
 
 <!-- PWA -->
@@ -1176,7 +1229,6 @@ html,body{
 .poll-voter-name{font-size:13px;font-weight:600;color:var(--text-secondary);}
 .poll-voters-empty{font-size:12px;color:var(--text-muted);padding:2px 0 4px;font-style:italic;}
 
-
 .bubble{
   padding:9px 13px;border-radius:16px;
   font-size:14.5px;line-height:1.62;
@@ -2223,7 +2275,6 @@ html,body{
 }
 #archived-list { flex-shrink: 0; }
 
-
 /* ===== CUSTOM THEME / HASHTAGS / MESSAGE CATEGORIES ===== */
 .design-icon{display:inline-block;vertical-align:-0.18em;flex-shrink:0;}
 
@@ -2275,7 +2326,6 @@ html,body{
 .category-picker-meta{display:flex;flex-direction:column;gap:1px;min-width:0;}
 .category-picker-desc{font-size:11.5px;font-weight:500;color:var(--text-muted);}
 @media(max-width:480px){.theme-color-grid{grid-template-columns:1fr;}}
-
 
 
 /* ===== CHAT LOCKS / CONNECTED DEVICES / LOGIN REPORTS ===== */
@@ -2337,7 +2387,6 @@ html,body{
 }
 
 
-
 /* ===== ADMIN ROLES ===== */
 .admin-role-badge{
   display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 7px;
@@ -2362,7 +2411,6 @@ html,body{
 .admin-role-dot{width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:#fff;font-weight:900;font-size:13px;}
 .admin-role-title{font-size:13.5px;font-weight:800;color:var(--text-primary);}
 .admin-role-desc{font-size:11.5px;color:var(--text-muted);line-height:1.35;margin-top:1px;}
-
 
 
 /* ===== MOBILE SWIPE CHAT ACTIONS ===== */
@@ -2397,7 +2445,6 @@ html,body{
   .swipe-action-btn.more{width:52px;background:linear-gradient(135deg,#475569,#334155);font-size:18px;letter-spacing:1px;}
   .swipe-action-btn:active{transform:scale(.96);}
 }
-
 
 
 /* ===== VOICE NOTE ===== */
@@ -2662,7 +2709,6 @@ html,body{
   margin-top: 12px; color: #aaa; font-size: 13px; text-align: center;
 }
 
-
     /* VERIFIED TICK & BANNING SYSTEM STYLES */
     .verified-tick {
       display: inline-flex;
@@ -2674,7 +2720,6 @@ html,body{
       width: 22px !important;
       height: 22px !important;
     }
-
 
 /* ===== ARTICLE COMPOSER ===== */
 .article-composer-overlay,.article-reader-overlay{
@@ -2751,7 +2796,7 @@ html,body{
 .article-editor ul,.article-editor ol{padding-inline-start:1.7em;margin:0 0 1em;}.article-editor blockquote{margin:1em 0;padding:8px 14px;border-inline-start:3px solid var(--primary);background:var(--blue-glow);border-radius:0 10px 10px 0;color:var(--text-secondary);}.article-editor pre{padding:13px 15px;background:#080b14;color:#c6d6f5;border-radius:11px;overflow:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;}.article-editor hr{border:0;border-top:1px solid var(--border);margin:1.8em 0;}.article-editor a{color:var(--primary-light);text-decoration:underline;text-underline-offset:3px;}.article-editor img{display:block;max-width:100%;height:auto;border-radius:12px;margin:16px auto;box-shadow:0 6px 20px rgba(0,0,0,.18);}.article-editor figure{margin:16px 0;}.article-editor table{width:100%;border-collapse:collapse;margin:18px 0;overflow:hidden;border-radius:10px;border-style:hidden;box-shadow:0 0 0 1px var(--border);}.article-editor th,.article-editor td{border:1px solid var(--border);padding:8px 10px;min-width:60px;vertical-align:top;}.article-editor th{background:var(--surface2);font-weight:700;}
 .article-composer-footer{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--border);background:var(--chat-header-bg);flex-shrink:0;}.article-draft-status{font-size:11.5px;color:var(--text-muted);display:flex;gap:6px;align-items:center;}.article-draft-status .dot{width:6px;height:6px;border-radius:50%;background:#22c55e;}.article-footer-actions{display:flex;gap:8px;align-items:center;}.article-send-btn{border:0;border-radius:11px;background:var(--primary);color:#fff;padding:10px 16px;font:700 13px inherit;cursor:pointer;box-shadow:0 5px 15px rgba(37,99,235,.28);}.article-send-btn:hover{background:var(--primary-dark);}.article-send-btn:disabled{opacity:.6;cursor:wait;}.article-secondary-btn{border:1px solid var(--input-border);border-radius:10px;background:var(--surface2);color:var(--text-secondary);padding:9px 11px;font:700 12px inherit;cursor:pointer;}.article-secondary-btn.danger:hover{background:rgba(239,68,68,.13);color:#f87171;border-color:rgba(239,68,68,.25);}
 .article-message-card{min-width:min(430px,72vw);max-width:560px;overflow:hidden;border-radius:13px;border:1px solid rgba(96,165,250,.2);background:rgba(10,16,31,.26);cursor:pointer;transition:transform .16s ease,border-color .16s ease;}.article-message-card:hover{transform:translateY(-1px);border-color:var(--primary-light);}.article-message-cover{height:142px;background-position:center;background-size:cover;background-color:var(--surface2);}.article-message-top{display:flex;align-items:center;gap:7px;padding:12px 14px 4px;color:var(--primary-light);font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;}.article-message-title{padding:3px 14px 6px;font-size:17px;font-weight:800;line-height:1.3;color:var(--text-primary);}.article-message-excerpt{padding:0 14px 13px;color:var(--text-secondary);font-size:13px;line-height:1.5;display:-webkit-box;line-clamp:3;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}.article-message-read{display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,.08);padding:9px 14px;font-size:12px;font-weight:700;color:var(--primary-light);}.article-reader{width:min(850px,100%);height:min(90dvh,920px);display:flex;flex-direction:column;border-radius:22px;overflow:hidden;border:1px solid var(--border);background:var(--surface);box-shadow:0 28px 100px rgba(0,0,0,.62);animation:popIn .2s ease;}.article-reader-header{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:700;color:var(--text-secondary);}.article-reader-body{overflow-y:auto;padding:0 11%;font-size:16px;line-height:1.82;color:var(--text-primary);}.article-reader-cover{height:245px;margin:26px 0 24px;border-radius:17px;background-size:cover;background-position:center;background-color:var(--surface2);}.article-reader-title{font-size:clamp(28px,5vw,46px);line-height:1.15;letter-spacing:-1px;margin:28px 0 10px;}.article-reader-meta{font-size:12px;color:var(--text-muted);margin-bottom:26px;}.article-reader-content{padding-bottom:48px;}.article-reader-content p{margin:0 0 1em;}.article-reader-content h1,.article-reader-content h2,.article-reader-content h3{line-height:1.28;margin:1.1em 0 .42em}.article-reader-content h1{font-size:1.85em}.article-reader-content h2{font-size:1.5em}.article-reader-content h3{font-size:1.22em}.article-reader-content ul,.article-reader-content ol{padding-inline-start:1.7em;margin:0 0 1em}.article-reader-content blockquote{margin:1em 0;padding:8px 14px;border-inline-start:3px solid var(--primary);background:var(--blue-glow);border-radius:0 10px 10px 0;color:var(--text-secondary)}.article-reader-content pre{padding:13px 15px;background:#080b14;color:#c6d6f5;border-radius:11px;overflow:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}.article-reader-content hr{border:0;border-top:1px solid var(--border);margin:1.8em 0}.article-reader-content a{color:var(--primary-light);text-decoration:underline;text-underline-offset:3px}.article-reader-content img{display:block;max-width:100%;height:auto;border-radius:12px;margin:16px auto;box-shadow:0 6px 20px rgba(0,0,0,.18)}.article-reader-content table{width:100%;border-collapse:collapse;margin:18px 0;box-shadow:0 0 0 1px var(--border)}.article-reader-content th,.article-reader-content td{border:1px solid var(--border);padding:8px 10px;vertical-align:top}.article-reader-content th{background:var(--surface2);font-weight:700}
-@media(max-width:680px){.article-composer-overlay,.article-reader-overlay{padding:0;align-items:stretch}.article-composer,.article-reader{height:100dvh;width:100%;border-radius:0;border:0}.article-composer-header{min-height:58px;padding:9px 10px 9px 14px}.article-composer-brand small{max-width:170px}.article-toolbar{gap:1px;padding:7px 8px;max-height:90px;overflow-y:auto}.article-tool-btn{min-width:29px;height:30px;padding:0 5px}.article-toolbar select{min-width:82px;font-size:11px}.article-tool-divider{margin:0 1px}.article-cover{height:135px;margin:14px 6% 0}.article-title-input,.article-editor{width:88%}.article-title-input{margin-top:18px;font-size:28px}.article-editor{min-height:260px;font-size:15.5px}.article-composer-footer{padding:8px 11px;min-height:58px}.article-draft-status{display:none}.article-footer-actions{gap:5px}.article-secondary-btn{padding:8px}.article-send-btn{padding:9px 12px}.article-message-card{min-width:0;width:min(76vw,450px)}.article-reader-body{padding:0 7%}.article-reader-cover{height:180px;margin-top:18px}.article-link-popover{left:8px;right:8px}.article-link-popover input{flex:1;width:auto}.article-emoji-popover{right:7px}}
+@media(max-width:680px){.article-composer-overlay,.article-reader-overlay{padding:0;align-items:stretch}.article-composer,.article-reader{height:100vh;height:100dvh;width:100%;border-radius:0;border:0}.article-composer-header{min-height:58px;padding:9px 10px 9px 14px}.article-composer-brand small{max-width:170px}.article-toolbar{gap:1px;padding:7px 8px;max-height:90px;overflow-y:auto}.article-tool-btn{min-width:29px;height:30px;padding:0 5px}.article-toolbar select{min-width:82px;font-size:11px}.article-tool-divider{margin:0 1px}.article-cover{height:135px;margin:14px 6% 0}.article-title-input,.article-editor{width:88%}.article-title-input{margin-top:18px;font-size:28px}.article-editor{min-height:260px;font-size:15.5px}.article-composer-footer{padding:8px 11px;min-height:58px}.article-draft-status{display:none}.article-footer-actions{gap:5px}.article-secondary-btn{padding:8px}.article-send-btn{padding:9px 12px}.article-message-card{min-width:0;width:min(76vw,450px)}.article-reader-body{padding:0 7%}.article-reader-cover{height:180px;margin-top:18px}.article-link-popover{left:8px;right:8px}.article-link-popover input{flex:1;width:auto}.article-emoji-popover{right:7px}}
 
 /* Article mobile refinement: compact, touch-friendly and safe-area aware */
 @media (max-width:680px){
@@ -2918,39 +2963,218 @@ html,body{
 .article-reader-header .article-panel-close{width:34px;height:34px;}
 @media(max-width:768px){.article-panel-close,.settings-panel-close{width:34px;height:34px;}.article-panel-close:active,.settings-panel-close:active{transform:scale(.9);}}
 
-
-/* ===== OWNER BROADCAST + UPDATE NOTICE ===== */
+/* ===== OWNER BROADCAST + UPDATE NOTICE (redesigned) =====
+   Desktop/system: a premium fixed card parked in the bottom-left corner of
+   the app. Phones: floats just above the bottom menu dock; when a chat is
+   open (bottom menu gone) the floating variant sits above the composer. */
+/* ===== UPDATE NOTICE — app-standard card =====
+   Built from the app's design tokens (surface, border, text, glass-bg,
+   blue-glow, online) so it follows every theme automatically.
+   #176BFF stays the single accent (button + focus). */
 .update-notice{
-  margin:10px 12px 0;padding:10px 11px;display:flex;align-items:flex-start;gap:10px;
-  border:1px solid var(--home-line-strong);border-radius:14px;
-  background:linear-gradient(135deg,var(--home-accent-soft),var(--home-panel-raised));
-  color:var(--home-ink);cursor:pointer;flex-shrink:0;
-  box-shadow:0 5px 16px rgba(0,0,0,.10);transition:border-color .16s ease,transform .16s ease,background .16s ease;
+  position:fixed;
+  z-index:55;
+  left:max(20px,var(--safe-left,0px));
+  bottom:max(20px,var(--safe-bottom,0px));
+  width:min(376px,calc(100vw - 40px));
+  margin:0;
+  padding:14px 14px 14px 15px;
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+  isolation:isolate;
+  overflow:hidden;
+  border-radius:18px;
+  border:1px solid var(--border);
+  background:
+    radial-gradient(130% 170% at 0% 0%,var(--blue-glow),transparent 58%) padding-box,
+    var(--glass-bg) padding-box;
+  color:var(--text-primary);
+  cursor:pointer;
+  flex-shrink:0;
+  -webkit-backdrop-filter:blur(22px) saturate(150%);
+  backdrop-filter:blur(22px) saturate(150%);
+  box-shadow:0 16px 44px rgba(2,8,23,.42),inset 0 1px 0 rgba(255,255,255,.07);
+  transition:box-shadow .2s ease,transform .2s cubic-bezier(.22,1,.36,1),opacity .18s ease;
+  animation:updateNoticeIn .4s cubic-bezier(.22,1,.36,1);
 }
-.update-notice:hover{border-color:var(--home-accent);transform:translateY(-1px);}
-.update-notice:focus-visible{outline:2px solid var(--home-accent);outline-offset:2px;}
-.update-notice.is-loading{pointer-events:none;opacity:.78;}
+.update-notice-icon,.update-notice-copy,.update-notice-action{position:relative;z-index:1;}
+.update-notice:hover{
+  transform:translateY(-2px);
+  box-shadow:0 20px 52px rgba(2,8,23,.50),0 0 0 1px rgba(23,107,255,.28),inset 0 1px 0 rgba(255,255,255,.10);
+}
+.update-notice:active{transform:translateY(-1px) scale(.997);}
+.update-notice:focus-visible{outline:2px solid #176BFF;outline-offset:3px;}
+.update-notice.is-loading{pointer-events:none;}
+.update-notice.is-loading .update-notice-action{opacity:.72;}
+.update-notice.is-loading .update-notice-icon svg{animation:updateNoticeSpin .85s linear infinite;}
+/* Icon chip follows the app's tinted-chip language (drawer rows, service banner). */
 .update-notice-icon{
-  width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
-  background:var(--home-accent-fill);color:#fff;box-shadow:0 4px 12px var(--home-accent-soft);
+  position:relative;
+  width:44px;height:44px;border-radius:13px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  color:#7EB2FF;
+  background:rgba(23,107,255,.13);
+  border:1px solid rgba(23,107,255,.32);
 }
-.update-notice-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;}
-.update-notice-title{font-size:12.5px;font-weight:800;letter-spacing:-.1px;line-height:1.25;}
-.update-notice-version{font-size:11px;font-weight:750;color:var(--home-accent);line-height:1.3;overflow-wrap:anywhere;}
+.update-notice-icon svg{width:20px;height:20px;position:relative;z-index:1;}
+/* "New" dot follows the app's online-dot language (--online). */
+.update-notice-icon::after{
+  content:'';position:absolute;right:-2px;top:-2px;z-index:2;
+  width:9px;height:9px;border-radius:50%;
+  background:var(--online);border:2px solid var(--surface);
+}
+/* The old orbiting spark is part of the legacy promo look — hidden. */
+.update-notice-orbit{display:none;}
+.update-notice-copy{min-width:0;display:flex;flex-direction:column;gap:4px;}
+.update-notice-eyebrow{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+  color:#7EB2FF;
+  white-space:nowrap;
+}
+.update-notice-pulse{
+  flex-shrink:0;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--online);
+  animation:updatePulseDot 2.2s ease-out infinite;
+}
+.update-notice-heading{min-width:0;display:flex;align-items:center;align-content:center;gap:5px 8px;flex-wrap:wrap;}
+.update-notice-title{font-size:15px;font-weight:800;letter-spacing:-.2px;line-height:1.22;color:var(--text-primary);white-space:nowrap;}
+.update-notice-version{
+  display:inline-flex;align-items:center;max-width:100%;
+  padding:2px 8px;
+  border:1px solid var(--border);
+  border-radius:999px;
+  background:var(--surface2);
+  color:var(--text-secondary);
+  font-size:10px;font-weight:700;line-height:1.4;letter-spacing:.02em;
+  overflow-wrap:anywhere;
+}
 .update-notice-notes{
-  margin-top:2px;font-size:10.5px;line-height:1.38;color:var(--home-ink-3);
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+  margin-top:1px;
+  color:var(--text-secondary);
+  font-size:11.5px;line-height:1.45;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  overflow-wrap:anywhere;
 }
+/* CTA follows the app's primary-button language (135deg gradient, inset
+   highlight) with the notice's #176BFF accent. */
 .update-notice-action{
-  flex-shrink:0;align-self:center;padding:5px 8px;border-radius:8px;
-  background:var(--home-accent-fill);color:#fff;font-size:10.5px;font-weight:800;line-height:1.2;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:40px;padding:9px 15px;
+  border:none;border-radius:12px;
+  background:linear-gradient(135deg,#4C97FF 0%,#176BFF 55%,#1253D6 100%);
+  color:#fff;
+  font-size:12px;font-weight:750;line-height:1.1;letter-spacing:.01em;
+  white-space:nowrap;
+  box-shadow:0 6px 20px rgba(23,107,255,.35),inset 0 1px 0 rgba(255,255,255,.14);
+  transition:filter .16s ease,transform .16s ease;
 }
+.update-notice-action svg{width:14px;height:14px;transition:transform .18s ease;}
+.update-notice:hover .update-notice-action{filter:brightness(1.08);}
+.update-notice:hover .update-notice-action svg{transform:translateX(2px);}
 .update-notice-floating{
-  position:fixed;z-index:45;left:max(10px,var(--safe-left));
-  bottom:calc(var(--composer-h,56px) + var(--safe-bottom) + 12px);
-  width:min(320px,calc(100vw - 20px));margin:0;
-  box-shadow:0 14px 34px rgba(0,0,0,.30);
+  left:max(12px,var(--safe-left,0px));
+  bottom:calc(max(var(--composer-h,56px),56px) + var(--safe-bottom,0px) + 10px);
+  width:min(380px,calc(100vw - 24px));
 }
+[data-theme="light"] .update-notice{
+  box-shadow:0 16px 44px rgba(20,30,60,.16),inset 0 1px 0 rgba(255,255,255,.6);
+}
+[data-theme="light"] .update-notice:hover{
+  box-shadow:0 20px 52px rgba(20,30,60,.22),0 0 0 1px rgba(23,107,255,.30),inset 0 1px 0 rgba(255,255,255,.75);
+}
+[data-theme="light"] .update-notice-icon{color:#176BFF;background:rgba(23,107,255,.09);border-color:rgba(23,107,255,.25);}
+[data-theme="light"] .update-notice-eyebrow{color:#176BFF;}
+[data-theme="glass"] .update-notice{border-color:rgba(147,165,200,.24);}
+html.avenix-keyboard-open #update-notice,
+html.avenix-keyboard-open #update-notice-floating{opacity:0;pointer-events:none;transform:translateY(8px);}
+@keyframes updateNoticeIn{from{opacity:0;transform:translateY(14px) scale(.985);}to{opacity:1;transform:translateY(0) scale(1);}}
+@keyframes updateNoticeSpin{to{transform:rotate(360deg);}}
+@keyframes updatePulseDot{
+  0%{box-shadow:0 0 0 0 rgba(34,197,94,.45);}
+  70%{box-shadow:0 0 0 6px rgba(34,197,94,0);}
+  100%{box-shadow:0 0 0 0 rgba(34,197,94,0);}
+}
+@media(prefers-reduced-motion:reduce){
+  .update-notice{animation:none;}
+  .update-notice-pulse{animation:none;}
+}
+
+/* ===== PHONES: the card floats just above the bottom menu dock ===== */
+@media(max-width:768px), (max-width:932px) and (max-height:480px) and (orientation:landscape){
+  .update-notice{
+    left:max(12px,var(--safe-left,0px));
+    bottom:calc(var(--mnav-h,58px) + var(--mnav-gap,12px) + max(6px,var(--safe-bottom,0px)) + 10px + var(--service-banner-h,0px));
+    width:min(380px,calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px)));
+    padding:12px 12px 12px 13px;
+    border-radius:16px;
+    grid-template-columns:40px minmax(0,1fr) auto;
+    gap:11px;
+  }
+  .update-notice-icon{width:40px;height:40px;border-radius:12px;}
+  .update-notice-icon svg{width:18px;height:18px;}
+  .update-notice-title{font-size:14px;}
+  .update-notice-eyebrow{font-size:8.5px;letter-spacing:.12em;}
+  .update-notice-notes{font-size:11px;}
+  .update-notice-action{min-height:38px;padding:8px 13px;font-size:11.5px;border-radius:11px;}
+  .update-notice-floating{
+    left:max(12px,var(--safe-left,0px));
+    bottom:calc(max(var(--composer-h,56px),56px) + var(--safe-bottom,0px) + 10px + var(--service-banner-h,0px));
+    width:min(380px,calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px)));
+  }
+  /* When a chat is open the bottom menu disappears; hand over to the
+     floating variant above the composer instead of stacking two cards. */
+  #app .sidebar.hide-mobile ~ #update-notice{display:none;}
+  /* Keep the last chat rows reachable above the parked card. */
+  html.avenix-update-available #app .sidebar .chats-list,
+  html.avenix-update-available #app .sidebar .search-results:not(:empty),
+  html.avenix-update-available #app .sidebar #archived-list{
+    padding-bottom:calc(var(--mnav-h,58px) + var(--mnav-gap,12px) + max(6px,var(--safe-bottom,0px)) + 134px);
+  }
+}
+@media(max-width:380px){
+  .update-notice{padding:11px 11px 11px 12px;grid-template-columns:40px minmax(0,1fr) auto;gap:9px;}
+  .update-notice-icon{width:40px;height:40px;border-radius:13px;}
+  .update-notice-icon svg{width:18px;height:18px;}
+  .update-notice-orbit{width:54px;height:54px;margin:-27px 0 0 -27px;}
+  .update-notice-title{font-size:12.8px;}
+  .update-notice-version{font-size:9px;padding:2px 6px;}
+  .update-notice-notes{font-size:10px;}
+  .update-notice-action{min-height:38px;padding:7px 11px;font-size:10.5px;}
+}
+@media(max-width:932px) and (max-height:480px) and (orientation:landscape){
+  .update-notice{padding:10px 11px;}
+  .update-notice-notes{-webkit-line-clamp:1;}
+  .update-notice-eyebrow{display:none;}
+  .update-notice-icon{width:40px;height:40px;border-radius:13px;}
+  .update-notice-orbit{width:56px;height:56px;margin:-28px 0 0 -28px;}
+  .update-notice-action{min-height:38px;}
+}
+/* DESKTOP/SYSTEM: bottom-left corner of the app frame */
+@media(min-width:769px){
+  html.avenix-update-available #app .sidebar .chats-list,
+  html.avenix-update-available #app .sidebar .search-results:not(:empty),
+  html.avenix-update-available #app .sidebar #archived-list{padding-bottom:136px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .update-notice{animation:none;transition:none;}
+  .update-notice::before,.update-notice-orbit,.update-notice-pulse,.update-notice-icon::after{animation:none;}
+  .update-notice:hover{transform:none;}
+  .update-notice:hover .update-notice-action{transform:none;}
+  .update-notice:hover .update-notice-action svg{transform:none;}
+}
+
 .owner-field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
 .owner-field>span{font-size:11.5px;font-weight:750;color:var(--text-secondary);}
 .owner-field textarea.owner-search-input{min-height:108px;resize:vertical;line-height:1.5;font-family:inherit;}
@@ -2960,13 +3184,113 @@ html,body{
 .owner-publish-btn:disabled{opacity:.6;cursor:wait;}
 .owner-secondary-btn{width:100%;padding:10px;border:1px solid var(--border);border-radius:11px;background:var(--surface2);color:var(--text-secondary);font:650 13px inherit;cursor:pointer;margin-top:8px;}
 .release-notes-card{padding:12px 13px;border:1px solid var(--border);border-radius:13px;background:var(--surface2);color:var(--text-secondary);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;-webkit-overflow-scrolling:touch;}
-[data-theme="light"] .update-notice{box-shadow:0 5px 16px rgba(26,35,54,.08);}
-[data-theme="glass"] .update-notice{background:linear-gradient(135deg,rgba(var(--glass-tint),var(--glass-alpha-soft)),rgba(var(--glass-tint),var(--glass-alpha-strong)));}
-@media(max-width:460px){
-  .update-notice{margin:8px 10px 0;padding:9px 10px;gap:9px;}
-  .update-notice-icon{width:28px;height:28px;border-radius:9px;}
-  .update-notice-title{font-size:12px;}
-  .update-notice-action{padding:5px 7px;font-size:10px;}
+
+/* ===== PHONE ROBUSTNESS + SERVICE MESSAGE BANNER ===== */
+/* Old WebKit (no 100dvh): the JS sets --avenix-viewport-h to the real
+   visible viewport; size the shell and modal panes from it so nothing is
+   clipped and inner lists keep scrolling. */
+html.avenix-no-dvh{--app-height:var(--avenix-viewport-h,100vh);}
+html.avenix-no-dvh .modal-overlay{inset:auto;top:0;left:0;right:0;bottom:auto;height:var(--avenix-viewport-h,100vh);}
+html.avenix-no-dvh .settings-hub{height:100%;}
+/* Correct native control / scrollbar / status-bar item colours per theme. */
+html[data-theme="light"]{color-scheme:light;}
+html[data-theme="dark"],html[data-theme="glass"]{color-scheme:dark;}
+
+/* ===== OWNER SERVICE BANNER: the full broadcast text is visible in the
+   notification (bottom-right on desktop, above the bottom menu on phones,
+   stacking below any visible Update Massenger card). ===== */
+.service-banner{
+  position:fixed;
+  /* Above the settings-hub overlay (z-index 7000) and plain modals (200)
+     so an owner service message stays visible even while dialogs are open. */
+  z-index:8000;
+  right:max(20px,var(--safe-right,0px));
+  bottom:max(20px,var(--safe-bottom,0px));
+  width:min(400px,calc(100vw - 40px));
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) auto;
+  gap:11px;
+  align-items:start;
+  padding:13px 12px 13px 14px;
+  border-radius:18px;
+  border:1px solid rgba(250,204,21,.30);
+  background:
+    radial-gradient(120% 160% at 0% 0%,rgba(250,204,21,.10),transparent 40%),
+    linear-gradient(135deg,rgba(15,23,42,.97),rgba(9,13,26,.98));
+  color:#F8FBFF;
+  box-shadow:0 18px 44px rgba(2,8,23,.5),0 5px 16px rgba(250,204,21,.08),inset 0 1px 0 rgba(255,255,255,.09);
+  -webkit-backdrop-filter:blur(18px);
+  backdrop-filter:blur(18px);
+  animation:serviceBannerIn .35s cubic-bezier(.2,.85,.25,1);
+}
+.service-banner.is-leaving{animation:serviceBannerOut .24s ease forwards;}
+.service-banner-icon{
+  width:42px;height:42px;border-radius:13px;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;color:#FDE68A;
+  background:rgba(250,204,21,.12);
+  border:1px solid rgba(250,204,21,.25);
+}
+.service-banner-icon svg{width:20px;height:20px;}
+.service-banner-copy{min-width:0;padding-top:1px;}
+.service-banner-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.service-banner-title{font-size:13px;font-weight:820;letter-spacing:-.1px;color:#F8FBFF;}
+.service-banner-meta{font-size:10px;color:rgba(226,232,240,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.service-banner-body{
+  margin:5px 0 0;
+  font-size:12.5px;line-height:1.5;
+  color:rgba(241,245,249,.92);
+  white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+  max-height:6.75em;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+}
+.service-banner-close{
+  width:28px;height:28px;border:0;border-radius:9px;
+  background:rgba(255,255,255,.07);color:rgba(226,232,240,.75);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex-shrink:0;margin-top:1px;
+  transition:background .15s ease,color .15s ease;
+}
+.service-banner-close:hover{background:rgba(255,255,255,.14);color:#fff;}
+.service-banner-close svg{width:13px;height:13px;}
+[data-theme="light"] .service-banner{
+  background:
+    radial-gradient(120% 160% at 0% 0%,rgba(250,204,21,.14),transparent 40%),
+    linear-gradient(135deg,rgba(255,255,255,.98),rgba(243,245,249,.99));
+  border-color:rgba(202,138,4,.28);
+  box-shadow:0 18px 44px rgba(30,64,175,.18),inset 0 1px 0 rgba(255,255,255,.6);
+}
+[data-theme="light"] .service-banner-title{color:#0F172A;}
+[data-theme="light"] .service-banner-meta{color:rgba(51,65,85,.65);}
+[data-theme="light"] .service-banner-body{color:rgba(15,23,42,.88);}
+[data-theme="light"] .service-banner-icon{color:#B45309;background:rgba(250,204,21,.18);border-color:rgba(202,138,4,.30);}
+[data-theme="light"] .service-banner-close{background:rgba(15,23,42,.06);color:rgba(51,65,85,.70);}
+[data-theme="glass"] .service-banner{
+  background:linear-gradient(135deg,rgba(13,33,64,.88),rgba(9,20,44,.92));
+  -webkit-backdrop-filter:blur(24px) saturate(160%);
+  backdrop-filter:blur(24px) saturate(160%);
+}
+html.avenix-keyboard-open .service-banner{opacity:0;pointer-events:none;}
+@keyframes serviceBannerIn{from{opacity:0;transform:translateY(14px) scale(.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+@keyframes serviceBannerOut{to{opacity:0;transform:translateY(10px) scale(.98);}}
+@media(max-width:768px), (max-width:932px) and (max-height:480px) and (orientation:landscape){
+  .service-banner{
+    right:auto;
+    left:50%;
+    transform:translateX(-50%);
+    bottom:calc(var(--mnav-h,58px) + var(--mnav-gap,12px) + max(6px,var(--safe-bottom,0px)) + 10px);
+    width:min(420px,calc(100vw - 20px - var(--safe-left,0px) - var(--safe-right,0px)));
+    max-height:calc(100vh - var(--mnav-h,58px) - var(--mnav-gap,12px) - max(6px,var(--safe-bottom,0px)) - 24px);
+    animation-name:serviceBannerInX;
+  }
+  .service-banner.is-leaving{animation-name:serviceBannerOutX;}
+  @keyframes serviceBannerInX{from{opacity:0;transform:translate(-50%,14px) scale(.97);}to{opacity:1;transform:translate(-50%,0) scale(1);}}
+  @keyframes serviceBannerOutX{to{opacity:0;transform:translate(-50%,10px) scale(.98);}}
+}
+@media(prefers-reduced-motion:reduce){
+  .service-banner,.service-banner.is-leaving{animation:none;}
 }
 
 /* ===== MESSENGER OWNER PANEL ===== */
@@ -3226,7 +3550,6 @@ html,body{
   .onboard-icon,
   .onboard-icon::after{animation:none;}
 }
-
 
 /* ==================================================================
    GLASS THEME — pure black backdrop with frosted translucent panels
@@ -3608,7 +3931,6 @@ html[data-theme="glass"] body{background:transparent;}
   .glass-value{order:2;}
 }
 
-
 /* =========================================================
    RESPONSIVE PHONE HARDENING PATCH — iPhone 17 and below
    Covers modern iPhones/Android phones in portrait, compact
@@ -3782,7 +4104,6 @@ button,input,textarea,select{max-width:100%;}
   .brand{margin-bottom:18px;gap:9px;}.brand-logo-img{width:56px;height:56px;}.auth-tabs{margin-bottom:16px;}.auth-form{gap:12px;}
   .chat-empty svg{width:54px;height:54px;}.chat-empty p{font-size:13px;}
 }
-
 
 /* =========================================================
    NATIVE APP STABILITY PATCH
@@ -5005,7 +5326,6 @@ body{touch-action:manipulation;}
   #app .sidebar-header{gap:8px;}
 }
 
-
 /* ================================================================
    AVENIX HOME · PALETTE & CLEANUP 03
    Exact product palette supplied for the homepage:
@@ -5700,7 +6020,6 @@ body{touch-action:manipulation;}
   }
 }
 
-
 /* ================================================================
    AVENIX HOME · METRICS PASS 03B
    Final specificity/normalization pass: keeps quick actions compact
@@ -5796,7 +6115,6 @@ body{touch-action:manipulation;}
   #app .sidebar .home-quick-grid .user-row{min-height:46px;padding-top:7px;padding-bottom:7px;}
 }
 
-
 /* ================================================================
    AVENIX HOME · NEUTRAL CANVAS 04
    #131313 is the shared page/sidebar background. Conversation cards
@@ -5888,7 +6206,6 @@ body,
   }
 }
 
-
 /* ================================================================
    AVENIX HOME · SEARCH-FIRST HEADER 05
    The former masthead (brand, channel/group creation, settings and
@@ -5914,7 +6231,6 @@ body,
     padding-top:calc(10px + env(safe-area-inset-top));
   }
 }
-
 
 /* ================================================================
    AVENIX HOME · SOFT-BLACK SURFACES 06
@@ -5979,7 +6295,6 @@ body,
     background:rgba(23,107,255,.14)!important;
   }
 }
-
 
 /* ================================================================
    AVENIX HOME · GRAY SURFACES & MOBILE DOCK 07
@@ -6262,7 +6577,6 @@ body,
   }
 }
 
-
 /* ================================================================
    AVENIX HOME · NEAR-BLACK & CIRCULAR DOCK 08
    Surfaces are no longer gray: they sit just above the #131313 canvas
@@ -6379,7 +6693,6 @@ body,
   }
 }
 
-
 /* ================================================================
    AVENIX HOME · LOG & UNREAD BADGES 09
    The Avenix destination is now a simple icon + "لاگ" label without a
@@ -6456,7 +6769,6 @@ body,
     right:3px;
   }
 }
-
 
 /* ================================================================
    AVENIX HOME · CHAT CONTEXT MENU 10
@@ -6649,7 +6961,6 @@ body,
     animation:none;
   }
 }
-
 
 
 /* ================================================================
@@ -6936,7 +7247,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
   }
 }
 
-
 /* ================================================================
    AVENIX HOME · COLORFUL USER AVATARS 13
    Deterministic per-user gradients for fallback/profile avatars.
@@ -6957,7 +7267,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
 .profile-avatar-big.avatar-generated-color{
   box-shadow:0 8px 24px rgba(0,0,0,.18);
 }
-
 
 /* ================================================================
    AVENIX CHAT · HOME HARMONY 14
@@ -7535,7 +7844,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
   background:#222222;
   border-color:#363636;
 }
-
 
 /* ================================================================
    AVENIX CHAT · HOME HARMONY 14B
@@ -8130,7 +8438,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
   }
 }
 
-
 /* ================================================================
    AVENIX CHAT · SHARED OVERLAY TOKENS 14C
    Chat actions open the app's shared modal component from <body>.
@@ -8260,7 +8567,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
 [data-theme="glass"] #app .message-row.sent .bubble{
   border-color:rgba(var(--glass-accent-rgb),.42);
 }
-
 
 /* ================================================================
    AVENIX HOME · ROOMY ROWS & RELOCATED QUICK ACCESS 15
@@ -8432,7 +8738,6 @@ body:not(.avenix-pointer-active) #app .sidebar .user-row.pinned-row:focus-visibl
     backdrop-filter:none;
   }
 }
-
 
 /* ================================================================
    AVENIX HOME · LOG ICON REFINEMENT 17
@@ -8827,7 +9132,7 @@ html[data-theme="light"] .settings-tile[data-tone="amber"] .settings-tile-icon{c
   .settings-about-meta{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:768px){
-  .settings-hub{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;background:var(--set-content);box-shadow:none;}
+  .settings-hub{width:100%;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border:0;border-radius:0;background:var(--set-content);box-shadow:none;}
   .settings-hub-header{min-height:calc(62px + env(safe-area-inset-top));padding:calc(10px + env(safe-area-inset-top)) max(13px,env(safe-area-inset-right)) 10px max(15px,env(safe-area-inset-left));background:var(--set-bg);}
   .settings-hub-mark{width:36px;height:36px;flex-basis:36px;border-radius:12px;}
   .settings-hub-heading strong{font-size:15px;}
@@ -8878,7 +9183,6 @@ html[data-theme="light"] .settings-tile[data-tone="amber"] .settings-tile-icon{c
   .customize-theme-desc{font-size:9px;}
   .settings-action-btn{font-size:10.5px;padding:7px 8px;}
 }
-
 
 /* ================================================================
    AVENIX GLOBAL LIGHT · COMPLETE COVERAGE 16
@@ -9153,7 +9457,6 @@ html[data-theme="light"] .login-alert-banner{
 html[data-theme="light"] ::-webkit-scrollbar-thumb{background:#CBD3DF;}
 html[data-theme="light"] ::-webkit-scrollbar-thumb:hover{background:#B4BFCE;}
 
-
 /* ================================================================
    AVENIX GLOBAL LIGHT · SURFACE POLISH 16B
    Covers the compact quick pills used by the offline preview and the
@@ -9223,7 +9526,6 @@ html[data-theme="light"] #app .message-row.received .msg-time{
 html[data-theme="light"] #app .message-row.sent .msg-time{
   color:rgba(255,255,255,.78);
 }
-
 
 /* AVENIX GLOBAL LIGHT · FINAL CONSISTENCY 16C */
 html[data-theme="light"] #app .sidebar .group-badge{
@@ -9648,7 +9950,6 @@ html[data-theme="glass"] .sidebar-drawer{
   }
 }
 
-
 /* AVENIX MAIN MENU · REFINEMENT 17B */
 .sidebar-drawer.open .drawer-head,
 .sidebar-drawer.open .drawer-profile,
@@ -9666,7 +9967,6 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
     linear-gradient(135deg,rgba(var(--glass-accent-rgb),.17),rgba(var(--glass-tint),var(--glass-alpha-soft)))!important;
   border-color:var(--glass-border);
 }
-
 
 /* AVENIX MAIN MENU · MOBILE FLOW 17C
    The mobile menu is one natural full-page scroll, not a short nested list. */
@@ -9713,7 +10013,6 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
   .sidebar-drawer .drawer-item-label small{font-size:10.5px;}
   .sidebar-drawer .drawer-footer{margin-bottom:calc(10px + env(safe-area-inset-bottom));padding-top:10px;padding-bottom:10px;}
 }
-
 
 /* AVENIX MAIN MENU · SHORT DESKTOP / LANDSCAPE 17D
    Avoid squeezing the navigation into a tiny nested viewport. */
@@ -10011,7 +10310,6 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{background:transparent!
   .sidebar-drawer .drawer-item-icon{width:28px;height:28px;flex-basis:28px;}
   .sidebar-drawer .drawer-section-label{margin-top:10px;}
 }
-
 
 /* Icon-state cleanup and final optical alignment. */
 .sidebar-drawer .drawer-item[data-tone] .drawer-item-icon,
@@ -12782,7 +13080,6 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
   }
 }
 
-
 /* ================================================================
    AUTH / ONBOARDING · MAIN-PAGE PALETTE HARMONY
    The pre-login surfaces use the same neutral canvas, #12121D controls
@@ -13409,8 +13706,6 @@ html[data-theme="glass"].avenix-ios-legacy-standalone .ios-status-fill{backgroun
       </div>
     </div>
 
-    <div id="update-notice" class="update-notice hidden" role="button" tabindex="0" aria-label="Update Massenger" data-update-notice></div>
-
     <!-- Saved and Log are rendered as conversation rows inside #chats-list. -->
     <div id="search-experience" class="search-experience hidden" data-state="idle" data-history="false" aria-live="polite" aria-busy="false">
       <div class="search-experience-inner">
@@ -13463,7 +13758,6 @@ html[data-theme="glass"].avenix-ios-legacy-standalone .ios-status-fill{backgroun
     </div>
 
     <div id="folder-tabs" class="folder-tabs"></div>
-
 
     <div id="archive-toggle-row" class="archive-toggle" onclick="toggleArchiveSection()" style="display:none;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
@@ -13556,7 +13850,11 @@ html[data-theme="glass"].avenix-ios-legacy-standalone .ios-status-fill{backgroun
     </button>
   </div>
 
+    <div id="update-notice" class="update-notice hidden" role="button" tabindex="0" aria-label="Update Massenger" data-update-notice></div>
+
   <div id="update-notice-floating" class="update-notice update-notice-floating hidden" role="button" tabindex="0" aria-label="Update Massenger" data-update-notice></div>
+  
+
 
   <main class="chat-window">
     <!-- Wallpaper layer: contained inside the chat pane so it fills the chat page
@@ -13735,6 +14033,14 @@ html[data-theme="glass"].avenix-ios-legacy-standalone .ios-status-fill{backgroun
 <input type="file" id="group-avatar-file-input" style="display:none" accept="image/*">
 
 <!-- MODAL CONTAINER -->
+<div id="service-banner" class="service-banner hidden" role="alert" aria-live="polite" aria-hidden="true">
+    <span class="service-banner-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+    <div class="service-banner-copy">
+      <div class="service-banner-head"><span class="service-banner-title">Service message</span><span class="service-banner-meta"></span></div>
+      <p class="service-banner-body"></p>
+    </div>
+    <button type="button" class="service-banner-close" aria-label="Dismiss service message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+  </div>
 <div id="modal-container"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -14765,7 +15071,6 @@ function initSelfDestructSweep() {
   }, 1000);
 }
 
-
 /* ===== CHAT LOCKS / CONNECTED DEVICES / LOGIN REPORTS ===== */
 function securityStorageKey(name) {
   const uid = currentUser && currentUser.uid ? currentUser.uid : 'guest';
@@ -14820,7 +15125,7 @@ function setChatLocked(chatId, locked) {
   saveLockedChatIds(ids);
 }
 function attachSecurityModalResolution(modal, settle) {
-  const overlay = document.getElementById('active-modal');
+  const overlay = modal && modal.closest('.modal-overlay');
   const closeBtn = modal && modal.querySelector('.modal-close');
   if (overlay) overlay.addEventListener('click', e => { if (e.target === overlay) settle(false); }, true);
   if (closeBtn) closeBtn.addEventListener('click', () => settle(false), true);
@@ -15621,7 +15926,6 @@ function appendSecuritySettingsSection(body) {
 
   body.appendChild(panel);
 }
-
 
 /* ===== ADMIN ROLES FOR GROUPS / CHANNELS ===== */
 const ADMIN_ROLE_DEFS = [
@@ -16641,7 +16945,6 @@ async function runSearch(term, seq, rawQuery) {
     setSearchState('error');
   }
 }
-
 
 /* ===== CHATS LIST ===== */
 const partnerCache = {};
@@ -18325,6 +18628,13 @@ function applyTheme(theme) {
   }
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) themeMeta.setAttribute('content', selected === 'light' ? '#F3F5F9' : selected === 'glass' ? '#050507' : '#131313');
+  // Keep the PWA status-bar style in sync (applied on the next Home Screen
+  // launch; dark themes paint edge-to-edge under the system bars).
+  const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (statusBarMeta) statusBarMeta.setAttribute('content', selected === 'light' ? 'default' : 'black-translucent');
+  const schemeMeta = document.querySelector('meta[name="color-scheme"]');
+  if (schemeMeta) schemeMeta.setAttribute('content', selected === 'light' ? 'light' : 'dark');
+  try { document.documentElement.style.colorScheme = selected === 'light' ? 'light' : 'dark'; } catch (_) {}
   // Repaint the wallpaper whenever the theme changes. This clears the global
   // Glass layer in dark/light and mirrors it again when Glass is selected.
   applyWallpaper();
@@ -18887,7 +19197,6 @@ function renderMessage(msg, msgId, chatId, isGroup) {
       }
     }
   } else if (msg.type === 'poll') {
-
 
 
     bubble.appendChild(renderPollWidget(msg, msgId, chatId, isGroup));
@@ -21759,7 +22068,6 @@ async function showChannelSettings(channelId, channelData) {
     content.appendChild(about.section);
   }
 
-
   // If the logged in user is the Messenger Owner, render blue tick & ban controls
   if (currentUserData && currentUserData.isAppOwner) {
     const ownerSec = document.createElement('div');
@@ -22076,7 +22384,6 @@ async function showGroupSettings(groupId, groupData) {
     }
     content.appendChild(about.section);
   }
-
 
   if (canManageInfo) {
     const details = createProfileSection('Group details', 'Update the public name, username and description.');
@@ -23193,7 +23500,6 @@ function createModal(title) {
   return modal;
 }
 
-
 /* ===== MESSAGE ACTION POPUP (tap/long-press a message) ===== */
 const POPUP_QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🔥', '👏', '🎉', '🙏', '💯'];
 
@@ -23585,7 +23891,6 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeChatCtxMenu(); });
 
-
 function closeOpenSwipeRows(exceptRow) {
   document.querySelectorAll('.user-row.swipe-open').forEach(row => {
     if (row !== exceptRow) row.classList.remove('swipe-open');
@@ -23906,7 +24211,6 @@ function addRowContextMenu(row, chatId, type, item) {
   row.addEventListener('touchmove', () => clearTimeout(pressTimer));
 }
 
-
 async function togglePinChat(chatId, type, isPinned) {
   const col = type === 'private' ? 'chats' : 'groups';
   try {
@@ -24015,11 +24319,11 @@ function showToast(msg) {
 }
 
 function closeModal() {
-  const existing = document.getElementById('active-modal');
-  if (existing) existing.remove();
+  // Owner-panel modals intentionally replace the settings hub, so at most
+  // one overlay is expected at a time — clear every overlay to be safe.
+  document.querySelectorAll('#modal-container > .modal-overlay').forEach(o => o.remove());
   pendingGroupAvatarBlob = null;
 }
-
 
 /* ===== MOBILE NAV ===== */
 /* Clears the highlight on every dock control, including the round avatar
@@ -24107,7 +24411,6 @@ if ('serviceWorker' in navigator) {
 // ===== NEW FEATURES: Voice Notes, GIF Picker, Message Scheduler, Shared Media =====
 // ==================== FEATURE 1: VOICE NOTES ====================
 const voiceBtn = document.getElementById('voice-btn');
-
 
 let mediaRecorder = null;
 let audioChunks = [];
@@ -25304,7 +25607,6 @@ async function loadMediaContent(grid, tabId) {
   }
 }
 
-
 function showMediaPreview(url, type, name, msgId) {
   // Viewing it full screen counts as downloaded too.
   if (typeof markMediaDownloaded === 'function') markMediaDownloaded(url);
@@ -25513,7 +25815,6 @@ function showMediaPreview(url, type, name, msgId) {
 
   document.body.appendChild(overlay);
 }
-
 
 
 // ==================== ARTICLE COMPOSER ====================
@@ -25889,7 +26190,6 @@ buildAttachMenu = function() {
 };
 document.addEventListener('keydown', e => { if (e.key==='Escape') { const composer=document.getElementById('article-composer-overlay'); if (composer) { e.preventDefault(); articleCloseComposer(true); } const reader=document.querySelector('.article-reader-overlay'); if (reader) reader.remove(); } });
 
-
 // ==================== SETTINGS HUB ====================
 // The desktop header palette button and the mobile Settings tab both use this hub.
 const AVENIX_BASE_VERSION = 'Beta v1.0';
@@ -25983,7 +26283,6 @@ function resetLocalInterfaceSettings() {
   showToast('Local interface settings reset');
 }
 
-
 /* ==================== OWNER BROADCASTS: UPDATE + SERVICE ==================== */
 let latestAppRelease = null;
 let appReleaseListener = null;
@@ -26023,16 +26322,19 @@ function cacheAppRelease(release) {
 function updateNoticeMarkup(release) {
   const version = String((release && release.version) || '').trim();
   const notes = String((release && release.changelog) || '').trim();
-  return `<span class="update-notice-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/><path d="M5 21h14"/></svg></span>` +
-    `<span class="update-notice-copy"><span class="update-notice-title">Update Massenger</span>` +
+  return `<span class="update-notice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="update-notice-orbit" aria-hidden="true"><i></i></span></span>` +
+    `<span class="update-notice-copy"><span class="update-notice-eyebrow"><span class="update-notice-pulse" aria-hidden="true"></span>New version available</span>` +
+    `<span class="update-notice-heading"><span class="update-notice-title">Update Massenger</span>` +
     (version ? `<span class="update-notice-version">${escapeHtml(version)}</span>` : '') +
+    `</span>` +
     (notes ? `<span class="update-notice-notes">${escapeHtml(notes)}</span>` : '') +
-    `</span><span class="update-notice-action">Update</span>`;
+    `</span><span class="update-notice-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>Update</span>`;
 }
 function renderUpdateNotice(release) {
   latestAppRelease = release || null;
   const visible = !!(release && release.active !== false && release.updateId && !isReleaseApplied(release));
   latestReleaseVisible = visible;
+  try { document.documentElement.classList.toggle('avenix-update-available', visible); } catch (_) {}
   const version = String((release && release.version) || '').trim();
   document.querySelectorAll('[data-update-notice]').forEach(el => {
     if (!visible) {
@@ -26103,6 +26405,7 @@ function stopAppBroadcastListeners() {
   if (serviceBroadcastListener) { serviceBroadcastListener(); serviceBroadcastListener = null; }
   latestAppRelease = null;
   latestReleaseVisible = false;
+  try { document.documentElement.classList.remove('avenix-update-available'); } catch (_) {}
   document.querySelectorAll('[data-update-notice]').forEach(el => {
     el.classList.add('hidden');
     el.classList.remove('is-loading');
@@ -26164,9 +26467,61 @@ function handleIncomingServiceBroadcast(data) {
     priority: 'normal',
     broadcastId: data.messageId
   });
-  showToast(title + ': ' + (body.length > 80 ? body.slice(0, 77) + '…' : body));
+  showServiceBanner({
+    title,
+    body,
+    meta: (sender ? 'From ' + sender + ' · ' : 'Avenix Service · ') + new Date().toLocaleString()
+  });
   try { displaySystemNotification({ title, body, chatId: 'service', force: false }); } catch (_) {}
 }
+/* The service notification shows the full message text (scrollable when
+   long) instead of a truncated one-line toast. */
+function showServiceBanner(opts) {
+  const el = document.getElementById('service-banner');
+  if (!el) return;
+  const titleEl = el.querySelector('.service-banner-title');
+  const bodyEl = el.querySelector('.service-banner-body');
+  const metaEl = el.querySelector('.service-banner-meta');
+  const body = String((opts && opts.body) || '');
+  if (titleEl) titleEl.textContent = (opts && opts.title) || 'Service message';
+  if (bodyEl) { bodyEl.textContent = body; bodyEl.scrollTop = 0; }
+  if (metaEl) metaEl.textContent = (opts && opts.meta) || '';
+  el.classList.remove('hidden', 'is-leaving');
+  el.setAttribute('aria-hidden', 'false');
+  requestAnimationFrame(syncServiceBannerHeight);
+  if (window.__avenixServiceBannerTimer) window.clearTimeout(window.__avenixServiceBannerTimer);
+  window.__avenixServiceBannerTimer = window.setTimeout(hideServiceBanner, body.length > 300 ? 20000 : 12000);
+}
+function syncServiceBannerHeight() {
+  const el = document.getElementById('service-banner');
+  const root = document.documentElement;
+  if (!el || !root) return;
+  const visible = !el.classList.contains('hidden') && !el.classList.contains('is-leaving');
+  // offsetHeight (layout height, unaffected by the entrance-animation
+  // scale) plus a 16px cushion so the stacked update notice never
+  // overlaps the banner on any viewport.
+  root.style.setProperty('--service-banner-h', visible ? (el.offsetHeight + 16) + 'px' : '0px');
+}
+function hideServiceBanner() {
+  const el = document.getElementById('service-banner');
+  if (!el || el.classList.contains('hidden')) return;
+  el.classList.add('is-leaving');
+  el.setAttribute('aria-hidden', 'true');
+  window.setTimeout(() => {
+    el.classList.add('hidden');
+    el.classList.remove('is-leaving');
+    syncServiceBannerHeight();
+  }, 260);
+}
+(function initServiceBanner() {
+  const el = document.getElementById('service-banner');
+  if (!el) return;
+  const closeBtn = el.querySelector('.service-banner-close');
+  if (closeBtn) closeBtn.addEventListener('click', hideServiceBanner);
+  window.addEventListener('resize', syncServiceBannerHeight, { passive: true });
+  // Re-measure once the entrance animation finishes (scale settles to 1).
+  el.addEventListener('animationend', syncServiceBannerHeight);
+})();
 function showOwnerNotifyModal() {
   if (!hasMessengerOwnerAccess()) { showToast('Owner access is required'); return; }
   const modal = createModal('Owner · Update notification');
@@ -26876,7 +27231,6 @@ function showSettingsHub(options = {}) {
   activate(options.initialView || 'customize');
 }
 
-
 // ==================== SIDEBAR DRAWER (hamburger beside the search box) ====================
 // Replaces the old sidebar top header. Section 1 = profile, section 2 = accounts,
 // then My profile / Contacts / Settings and a "More" group (theme, version, bug report…).
@@ -27235,7 +27589,6 @@ function initSidebarDrawer() {
 }
 initSidebarDrawer();
 
-
 // ==================== CONTACTS ====================
 // Builds a contact list from the people you already have private chats with,
 // plus a live user search so a brand new conversation can be started here too.
@@ -27355,7 +27708,6 @@ function showContactsModal() {
   setTimeout(() => input.focus(), 60);
 }
 
-
 // ==================== BUG REPORT ====================
 function showReportBugModal() {
   const modal = createModal('Report a Bug');
@@ -27455,7 +27807,6 @@ function showReportBugModal() {
   setTimeout(() => title.focus(), 60);
 }
 
-
 // ==================== MOBILE QUICK CREATE ====================
 function initMobileQuickCreate() {
   const button = document.getElementById('mobile-create-btn');
@@ -27480,7 +27831,6 @@ function initMobileQuickCreate() {
   window.addEventListener('resize', () => { if (window.innerWidth > 768) close(); });
 }
 initMobileQuickCreate();
-
 
 // ==================== SYSTEM NOTIFICATIONS ====================
 // Uses the browser Notification API while the app/PWA is in the background.
@@ -27677,7 +28027,7 @@ document.addEventListener('visibilitychange', () => {
 })();
 
 </script>
-<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1d4bb4bcb071f89',t:'MTc4NDQxMTczNg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1db5c5f8c9c92dc',t:'MTc4NDQ4MTI0OQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1e434237dca8f7d',t:'MTc4NDU3Mzk3Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a1e457807bf55d0d',t:'MTc4NDU3NTQyMQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a215cce00cd2d7aa',t:'MTc4NTA5NDAzMQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a21e25217f2c4f53',t:'MTc4NTE4MTUzMg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a23448d55fc18f7d',t:'MTc4NTQxMzY4MQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a23df9c3dd2ef784',t:'MTc4NTUxNTMwMA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+
 <script>
 /* Responsive viewport helper for modern iPhones/Android phones.
    Normal browsing uses the dynamic CSS viewport so the shell reaches the
@@ -27813,7 +28163,7 @@ document.addEventListener('visibilitychange', () => {
   lockShell();
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a270db10f80fe600',t:'MTc4NjA0ODgxNg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a27186cac803c991',t:'MTc4NjA1NTg1MA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a2780717cf4705ad',t:'MTc4NjEyNDAyMA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+
 <script>
 /* iOS Home Screen viewport repair (WebKit 301108 / Liquid Glass edge
    effect). Uses screen/layout measurements only; visualViewport.height
@@ -27872,5 +28222,6 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64c5f581829306b',t:'MTc5NjQwMzY4MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64c5f581829306b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body>
 </html>
