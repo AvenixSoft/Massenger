@@ -13433,8 +13433,21 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
    margin. The safe-area inset itself is the Home Indicator clearance. */
 @media (max-width:768px), (max-width:932px) and (max-height:480px) and (orientation:landscape){
   #app .mobile-nav-dock{
-    bottom:env(safe-area-inset-bottom,0px);
-    bottom:max(6px,env(safe-area-inset-bottom,0px));
+    /* Remain close to the edge, while keeping most of the iOS home
+       indicator clearance for taps and gesture navigation. */
+    bottom:max(4px,calc(env(safe-area-inset-bottom,0px) - 10px));
+  }
+}
+
+/* Keep the exposed bottom edge the same colour as the home list, and
+   place search below the device status area on every phone size. */
+@media (max-width:768px), (max-width:932px) and (max-height:480px) and (orientation:landscape){
+  html[data-theme="light"], html[data-theme="light"] body,
+  html[data-theme="light"] #app { background:#fff; }
+  #app .search-box { margin-top:0; padding-top:calc(10px + env(safe-area-inset-top,0px)); }
+  .settings-hub-content,.modal-body,.chats-list,.search-results,
+  .search-history-list,.settings-hub-nav,.drawer-nav {
+    -webkit-overflow-scrolling:touch;
   }
 }
 
@@ -16743,7 +16756,10 @@ function scheduleSearchAutoExit() {
 function positionSearchExperience() {
   if (!searchExperience) return;
   const box = document.querySelector('#app .search-box');
-  if (box) searchExperience.style.setProperty('--search-overlay-top', box.offsetHeight + 'px');
+  if (box && box.parentElement) {
+    const top = box.getBoundingClientRect().bottom - box.parentElement.getBoundingClientRect().top;
+    searchExperience.style.setProperty('--search-overlay-top', Math.max(0, top) + 'px');
+  }
 }
 
 function enterSearchMode(autoSearch = true) {
@@ -28098,11 +28114,10 @@ document.addEventListener('visibilitychange', () => {
   document.addEventListener('touchstart', function(e){
     if (e.touches && e.touches.length) startY = e.touches[0].clientY;
   }, {passive:true});
-  document.addEventListener('touchmove', function(e){
-    if (!e.touches || !e.touches.length) return;
-    var dy = startY - e.touches[0].clientY;
-    if (!canScroll(e.target, dy)) e.preventDefault();
-  }, {passive:false});
+  // Let WebKit/Android perform native scrolling and horizontal gestures.
+  // The fixed, overflow-hidden shell already prevents page scrolling;
+  // a document-wide preventDefault blocks nested and horizontal scrollers.
+
   window.addEventListener('scroll', lockShell, {passive:true});
   window.addEventListener('resize', function(){ requestAnimationFrame(lockShell); }, {passive:true});
   window.addEventListener('orientationchange', function(){ setTimeout(lockShell, 80); setTimeout(lockShell, 350); }, {passive:true});
@@ -28165,5 +28180,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64d8011f8a0c953',t:'MTc5NjQxNTUwNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64d8011f8a0c953',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
