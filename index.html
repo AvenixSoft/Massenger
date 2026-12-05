@@ -13,8 +13,6 @@
     var theme = 'dark';
     try { theme = localStorage.getItem('appTheme') || 'dark'; } catch (_) {}
     var dark = theme !== 'light';
-    var metaStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-    if (metaStatus) metaStatus.setAttribute('content', dark ? 'black-translucent' : 'default');
     var metaColor = document.querySelector('meta[name="theme-color"]');
     if (metaColor) metaColor.setAttribute('content', theme === 'light' ? '#F4F5F9' : theme === 'glass' ? '#050507' : '#131313');
     var metaScheme = document.querySelector('meta[name="color-scheme"]');
@@ -66,7 +64,6 @@
 <meta name="theme-color" content="#131313">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MyMessenger">
 <link rel="apple-touch-icon" href="2.png">
 
@@ -18597,8 +18594,6 @@ function applyTheme(theme) {
   if (themeMeta) themeMeta.setAttribute('content', selected === 'light' ? '#F3F5F9' : selected === 'glass' ? '#050507' : '#131313');
   // Keep the PWA status-bar style in sync (applied on the next Home Screen
   // launch; dark themes paint edge-to-edge under the system bars).
-  const statusBarMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-  if (statusBarMeta) statusBarMeta.setAttribute('content', selected === 'light' ? 'default' : 'black-translucent');
   const schemeMeta = document.querySelector('meta[name="color-scheme"]');
   if (schemeMeta) schemeMeta.setAttribute('content', selected === 'light' ? 'light' : 'dark');
   try { document.documentElement.style.colorScheme = selected === 'light' ? 'light' : 'dark'; } catch (_) {}
@@ -28180,5 +28175,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65567a5bb0513c9',t:'MTc5NjQ5ODM5MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65567a5bb0513c9',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
