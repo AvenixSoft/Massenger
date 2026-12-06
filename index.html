@@ -14004,29 +14004,28 @@ html[data-theme="glass"] .sidebar-drawer .drawer-profile{
   </div>
 <div id="modal-container"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 
 <script>
-  // Add these two values from Supabase Dashboard -> Project Settings -> API.
-  // Only the publishable/anon key belongs in a browser; never paste a secret/service_role key here.
-  const SUPABASE_URL = 'https://lcqtemwidygaoyghmjvz.supabase.co';
-  const SUPABASE_PUBLISHABLE_OR_ANON_KEY = 'sb_publishable_QMoM_SynVRSWETG1KqpxVA_QmKGudS7';
-  const SUPABASE_CONFIGURED = !/YOUR_PROJECT_ID|YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY/.test(SUPABASE_URL + SUPABASE_PUBLISHABLE_OR_ANON_KEY);
-  if (!SUPABASE_CONFIGURED) console.warn('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_OR_ANON_KEY in this HTML before signing in.');
-  if (!window.supabase || !window.createSupabaseCompat) {
-    throw new Error('Supabase JS could not load. Check your internet connection and the CDN script.');
-  }
-  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_OR_ANON_KEY, {
-    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
-  });
-  const __supabaseCompat = window.createSupabaseCompat(supabaseClient, { configured: SUPABASE_CONFIGURED });
-  const auth = __supabaseCompat.auth;
-  const db = __supabaseCompat.db;
-  const supabaseCompat = __supabaseCompat; // temporary Firestore-shaped API bridge; no Firebase SDK is loaded.
-  const storage = __supabaseCompat.storage;  // media uploads remain on Cloudinary.
+  const firebaseConfig = {
+    apiKey: "AIzaSyBgvme6SfGU2A3ChNC0Zv00tkFeAqyeuEI",
+    authDomain: "mymessenger-8f7a7.firebaseapp.com",
+    projectId: "mymessenger-8f7a7",
+    storageBucket: "mymessenger-8f7a7.firebasestorage.app",
+    messagingSenderId: "613473990295",
+    appId: "1:613473990295:web:41a608563b41d8c34b9bd2"
+  };
 
-  // ===== Media storage stays on Cloudinary for this initial Supabase migration =====
+  firebase.initializeApp(firebaseConfig);
+
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+  const storage = firebase.storage();
+
+  // ===== Cloudinary Config (replaces Firebase Storage) =====
   // 1. Go to cloudinary.com → sign up free
   // 2. Get your Cloud Name from Dashboard
   // 3. Go to Settings → Upload → Upload presets → Add upload preset
@@ -14102,16 +14101,6 @@ const authPrimaryAction = document.getElementById('auth-primary-action');
 const authChangeEmail = document.getElementById('auth-change-email');
 const authFlowTitle = document.getElementById('auth-flow-title');
 const authFlowSubtitle = document.getElementById('auth-flow-subtitle');
-const authModeToggle = document.createElement('button');
-authModeToggle.type = 'button';
-authModeToggle.id = 'auth-mode-toggle-supabase';
-authModeToggle.style.cssText = 'display:none;width:100%;margin-top:10px;padding:10px 12px;border:0;background:transparent;color:var(--primary,#7c5cff);font:600 13px inherit;cursor:pointer;';
-authModeToggle.hidden = true;
-if (authPrimaryAction && authPrimaryAction.parentNode) authPrimaryAction.insertAdjacentElement('afterend', authModeToggle);
-authModeToggle.addEventListener('click', () => {
-  const nextMode = authFlowMode === 'login' ? 'register' : 'login';
-  setAuthMode(nextMode, authResolvedEmail || (authEmailInput && authEmailInput.value.trim()));
-});
 
 let authFlowMode = 'email';
 let authResolvedEmail = '';
@@ -14130,7 +14119,6 @@ function setAuthBusy(busy, label) {
 }
 function resetAuthCredentials() {
   authFlowMode = 'email';
-  if (authModeToggle) { authModeToggle.hidden = true; authModeToggle.style.display = 'none'; }
   authResolvedEmail = '';
   if (authCredentialFields) authCredentialFields.classList.add('hidden');
   if (authUsernameWrap) authUsernameWrap.classList.add('hidden');
@@ -14206,13 +14194,8 @@ function setAuthMode(mode, email) {
   }
   if (authModeHint) {
     authModeHint.textContent = authFlowMode === 'login'
-      ? 'Sign in to your account, or create one if you are new.'
-      : 'Choose a username and password to create your account.';
-  }
-  if (authModeToggle) {
-    authModeToggle.hidden = false;
-    authModeToggle.style.display = 'block';
-    authModeToggle.textContent = authFlowMode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in';
+      ? 'This email is already registered.'
+      : 'This email is new. Create your Avenix account.';
   }
   if (authChangeEmail) authChangeEmail.classList.remove('hidden');
   setAuthError('');
@@ -14222,9 +14205,43 @@ function validEmailAddress(email) {
   return /^[^\s@]+@[^\s@]+$/.test(String(email || '').trim());
 }
 async function lookupAccountByEmail(email) {
-  // Do not reveal whether an email is registered. Let the user explicitly
-  // choose Sign in or Create account after entering the address.
-  return { exists: true, uncertain: true };
+  const raw = String(email || '').trim();
+  const lower = raw.toLowerCase();
+  let completedLookup = false;
+  let lastError = null;
+
+  if (typeof db !== 'undefined' && db) {
+    const emails = Array.from(new Set([raw, lower].filter(Boolean)));
+    for (const candidate of emails) {
+      try {
+        const snap = await db.collection('users').where('email', '==', candidate).limit(1).get();
+        completedLookup = true;
+        if (!snap.empty) return { exists: true };
+      } catch (err) { lastError = err; }
+    }
+    try {
+      const snap = await db.collection('users').where('email_lower', '==', lower).limit(1).get();
+      completedLookup = true;
+      if (!snap.empty) return { exists: true };
+    } catch (err) { lastError = err; }
+  }
+
+  try {
+    if (typeof auth !== 'undefined' && auth && typeof auth.fetchSignInMethodsForEmail === 'function') {
+      const methods = await auth.fetchSignInMethodsForEmail(raw);
+      completedLookup = true;
+      if (methods && methods.length) return { exists: true };
+    }
+  } catch (err) { lastError = err; }
+
+  try {
+    const saved = getSavedAccounts().find(account =>
+      String(account.email || '').trim().toLowerCase() === lower
+    );
+    if (saved) return { exists: true, account: saved };
+  } catch (_) {}
+
+  return { exists: false, uncertain: !completedLookup, error: lastError };
 }
 async function handleAuthEmailNext() {
   if (authBusy) return;
@@ -14237,7 +14254,11 @@ async function handleAuthEmailNext() {
   }
   setAuthBusy(true, 'Checking…');
   try {
-    setAuthMode('login', email);
+    const result = await lookupAccountByEmail(email);
+    setAuthMode(result.exists ? 'login' : 'register', email);
+    if (result.uncertain) {
+      setAuthError('We could not verify this email. If you already have an account, enter its password.');
+    }
   } catch (err) {
     setAuthError(friendlyError(err));
     setAuthBusy(false, 'Next');
@@ -14279,23 +14300,17 @@ async function handleSmartRegister(email, password) {
       return;
     }
     const cred = await auth.createUserWithEmailAndPassword(email, password);
-    if (!cred.session) {
-      setAuthMode('login', email);
-      setAuthError('If this is a new account, check your email to confirm it. If you already registered, use Sign in.');
-      if (authPasswordInput) authPasswordInput.value = '';
-      return;
-    }
     await db.collection('users').doc(cred.user.uid).set({
       uid: cred.user.uid,
       username,
       username_lower: usernameLower,
       email,
       email_lower: email.toLowerCase(),
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       online: true,
-      lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
       photoURL: null
-    }, { merge: true });
+    });
     if (smartAuthForm) smartAuthForm.reset();
   } catch (err) {
     if (err && err.code === 'auth/email-already-in-use') {
@@ -14479,9 +14494,10 @@ let selfDestructSweepTimer = null;
 let appOwnerCache = null;
 let appOwnerCacheFetchedAt = 0;
 const SINGLE_OWNER_ENABLED = true;
-// Supabase owner access is assigned to a user UUID in app_roles from the SQL Editor.
-const PRIMARY_OWNER_EMAIL = ''; // No owner role is granted by matching an email in client code.
-const ENFORCE_PRIMARY_OWNER_EMAIL = false;
+// Reserved sole-owner account. The account must sign in once so Firebase can bind
+// this email to its authenticated UID; an email address alone is not a safe owner ID.
+const PRIMARY_OWNER_EMAIL = 'support@gmail.com';
+const ENFORCE_PRIMARY_OWNER_EMAIL = true;
 
 function normalizeOwnerEmail(value) {
   return String(value || '').trim().toLowerCase();
@@ -14545,8 +14561,8 @@ async function getAppOwnerInfo(forceRefresh=false){
             uid: doc.id,
             username: d.username || '',
             email: d.email || '',
-            createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-            migratedAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            migratedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, {merge:true});
         }catch(_e){}
         appOwnerCache = info;
@@ -14582,8 +14598,8 @@ async function claimAppOwnerRole(){
     uid: currentUser.uid,
     username: currentUserData.username || '',
     email: currentUserData.email || '',
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-    claimedAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    claimedAt: firebase.firestore.FieldValue.serverTimestamp()
   }, {merge:true});
   await batch.commit();
   clearAppOwnerCache();
@@ -15548,7 +15564,7 @@ function getCurrentDeviceSnapshot() {
     language: navigator.language || '',
     timezone: tz,
     screen: window.screen ? `${window.screen.width}×${window.screen.height}` : '',
-    lastActive: supabaseCompat.firestore.FieldValue.serverTimestamp()
+    lastActive: firebase.firestore.FieldValue.serverTimestamp()
   };
 }
 async function registerCurrentDevice(userRef) {
@@ -15559,7 +15575,7 @@ async function registerCurrentDevice(userRef) {
     const existing = priorDevices[id];
     const hadOtherDevices = Object.keys(priorDevices).length > 0;
     const info = getCurrentDeviceSnapshot();
-    if (!existing) info.firstSeen = supabaseCompat.firestore.FieldValue.serverTimestamp();
+    if (!existing) info.firstSeen = firebase.firestore.FieldValue.serverTimestamp();
     await userRef.update({ [`connectedDevices.${id}`]: info });
     return { isNew: !existing && hadOtherDevices, info };
   } catch (err) {
@@ -15574,7 +15590,7 @@ async function handleNewDeviceLoginAlert(deviceInfo) {
   try {
     await db.collection('users').doc(currentUser.uid).collection('loginAlerts').add({
       device: deviceInfo,
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       acknowledged: false
     });
   } catch (err) { console.warn('Could not record login alert:', err); }
@@ -15583,7 +15599,7 @@ async function handleNewDeviceLoginAlert(deviceInfo) {
       text: `🔔 New sign-in detected: ${deviceInfo.name || 'Unknown device'} (${deviceInfo.kind || 'Device'}) · ${deviceInfo.timezone || ''}. If this wasn't you, secure your account and remove the device from Connected Devices.`,
       type: 'text', savedSourceName: 'Security Alert',
       hashtags: ['security', 'newlogin'], category: 'important',
-      savedAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      savedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
   } catch (err) { console.warn('Could not add security saved message:', err); }
   showNewDeviceLoginBanner(deviceInfo);
@@ -15732,7 +15748,7 @@ async function disconnectDevice(deviceId) {
   if (!currentUser || !deviceId) return;
   if (deviceId === getCurrentDeviceId()) { showToast('You cannot remove the current device here'); return; }
   try {
-    await db.collection('users').doc(currentUser.uid).update({ [`connectedDevices.${deviceId}`]: supabaseCompat.firestore.FieldValue.delete() });
+    await db.collection('users').doc(currentUser.uid).update({ [`connectedDevices.${deviceId}`]: firebase.firestore.FieldValue.delete() });
     showToast('Device removed');
   } catch (err) { showToast('Failed to remove device: ' + friendlyError(err)); }
 }
@@ -15808,7 +15824,7 @@ async function showReportSuspiciousLoginModal(prefillDevice = null) {
         reportedDevice: selectedDevice,
         reportedFromDevice: getCurrentDeviceSnapshot(),
         reason,
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       closeModal();
       showToast('Suspicious login report submitted');
@@ -15919,13 +15935,13 @@ async function updateMemberAdminRole(groupId, groupData, targetUid, newRole) {
   if (groupData.createdBy === targetUid) { showToast('Owner role cannot be changed'); return; }
   const updateData = {};
   if (newRole === 'member') {
-    updateData[`adminRoles.${targetUid}`] = supabaseCompat.firestore.FieldValue.delete();
-    updateData.admins = supabaseCompat.firestore.FieldValue.arrayRemove(targetUid);
+    updateData[`adminRoles.${targetUid}`] = firebase.firestore.FieldValue.delete();
+    updateData.admins = firebase.firestore.FieldValue.arrayRemove(targetUid);
   } else {
     updateData[`adminRoles.${targetUid}`] = newRole;
     updateData.admins = newRole === 'admin'
-      ? supabaseCompat.firestore.FieldValue.arrayUnion(targetUid)
-      : supabaseCompat.firestore.FieldValue.arrayRemove(targetUid);
+      ? firebase.firestore.FieldValue.arrayUnion(targetUid)
+      : firebase.firestore.FieldValue.arrayRemove(targetUid);
   }
   await db.collection('groups').doc(groupId).update(updateData);
 }
@@ -16070,8 +16086,8 @@ async function toggleBlockUser(uid, username) {
   try {
     await db.collection('users').doc(currentUser.uid).update({
       blockedUsers: blocked
-        ? supabaseCompat.firestore.FieldValue.arrayRemove(uid)
-        : supabaseCompat.firestore.FieldValue.arrayUnion(uid)
+        ? firebase.firestore.FieldValue.arrayRemove(uid)
+        : firebase.firestore.FieldValue.arrayUnion(uid)
     });
     if (!currentUserData.blockedUsers) currentUserData.blockedUsers = [];
     if (blocked) {
@@ -16151,17 +16167,12 @@ async function handleInviteHash() {
     const snap = await db.collection('groups').where('inviteCode', '==', code).limit(1).get();
     if (snap.empty) { showToast('Invite link is invalid or expired'); return; }
     const doc = snap.docs[0];
-    const beforeJoin = await db.collection('groups').doc(doc.id).get();
-    let g = beforeJoin._table === 'documents' ? beforeJoin.data() : doc.data();
-    const alreadyMember = beforeJoin._table === 'documents' && (g.members || []).includes(currentUser.uid);
-    if (!alreadyMember) {
-      const { data: joined, error: joinError } = await supabaseClient.rpc('join_group_with_invite', { p_invite_code: code });
-      if (joinError) throw joinError;
-      if (!joined || !joined.length) { showToast('Invite link is invalid or expired'); return; }
+    const g = doc.data();
+    if (!(g.members || []).includes(currentUser.uid)) {
+      await db.collection('groups').doc(doc.id).update({ members: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) });
+      g.members = [...(g.members || []), currentUser.uid];
       showToast(`Joined ${g.name}`);
     }
-    const joinedSnap = await db.collection('groups').doc(doc.id).get();
-    if (joinedSnap.exists && joinedSnap._table === 'documents') g = joinedSnap.data();
     openGroupChat(doc.id, g);
   } catch (err) { showToast('Failed to join: ' + friendlyError(err)); }
 }
@@ -16203,53 +16214,14 @@ logoutBtn.addEventListener('click', async () => {
   try {
     if (currentUser) await db.collection('users').doc(currentUser.uid).update({
       online: false,
-      lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-      [`connectedDevices.${getCurrentDeviceId()}.lastActive`]: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastSeen: firebase.firestore.FieldValue.serverTimestamp(),
+      [`connectedDevices.${getCurrentDeviceId()}.lastActive`]: firebase.firestore.FieldValue.serverTimestamp()
     });
   } catch(_) {}
   await auth.signOut();
 });
 
 backBtn.addEventListener('click', () => { sidebar.classList.remove('hide-mobile'); var nav = document.getElementById('mobile-nav'); if(nav) nav.style.display=''; document.querySelectorAll('.mobile-nav-item').forEach(el=>el.classList.remove('active')); var c=document.getElementById('mnav-chats'); if(c) c.classList.add('active'); });
-
-/* ===== SUPABASE OWNER ROLE ===== */
-// A role is granted manually in Supabase SQL (app_roles); it cannot be claimed
-// by changing a profile field in the browser.
-getAppOwnerInfo = async function(forceRefresh = false) {
-  try {
-    if (!currentUser) return null;
-    const { data, error } = await supabaseClient.from('app_roles')
-      .select('role').eq('user_id', currentUser.uid).eq('role', 'owner').maybeSingle();
-    if (error) throw error;
-    const info = data ? {
-      uid: currentUser.uid,
-      username: (currentUserData && currentUserData.username) || 'Owner',
-      email: currentUser.email || '',
-      source: 'supabase-app-roles'
-    } : null;
-    appOwnerCache = info;
-    appOwnerCacheFetchedAt = Date.now();
-    return info;
-  } catch (error) {
-    console.warn('Supabase owner role lookup failed:', error);
-    return null;
-  }
-};
-bootstrapPrimaryOwner = async function() {
-  if (!currentUser || !currentUserData) return false;
-  const { data, error } = await supabaseClient.from('app_roles')
-    .select('role').eq('user_id', currentUser.uid).eq('role', 'owner').maybeSingle();
-  if (error) throw error;
-  currentUserData.isAppOwner = !!data;
-  clearAppOwnerCache();
-  return !!data;
-};
-claimAppOwnerRole = async function() {
-  throw new Error('Owner access is assigned securely in Supabase SQL Editor; it cannot be claimed from the app.');
-};
-releaseAppOwnerRole = async function() {
-  throw new Error('Owner access must be removed from public.app_roles in Supabase SQL Editor.');
-};
 
 /* ===== AUTH STATE ===== */
 /* clear owner cache on auth change */
@@ -16265,17 +16237,16 @@ auth.onAuthStateChanged(async user => {
     if (!snap.exists) {
       const pending = window.__avenixPendingRegistration;
       const pendingMatches = pending && String(user.email || '').toLowerCase() === String(pending.email || '').toLowerCase();
-      const authMetadata = user.user_metadata || {};
-      const username = pendingMatches ? pending.username : (authMetadata.username || String(user.email || '').split('@')[0]);
-      const usernameLower = pendingMatches ? pending.username_lower : (authMetadata.username_lower || username.toLowerCase());
+      const username = pendingMatches ? pending.username : user.email.split('@')[0];
+      const usernameLower = pendingMatches ? pending.username_lower : username.toLowerCase();
       await ref.set({
         uid: user.uid, username, username_lower: usernameLower,
         email: user.email, email_lower: String(user.email || '').toLowerCase(),
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-        online: true, lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp(), photoURL: null
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        online: true, lastSeen: firebase.firestore.FieldValue.serverTimestamp(), photoURL: null
       });
     } else {
-      await ref.update({ online: true, lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp() });
+      await ref.update({ online: true, lastSeen: firebase.firestore.FieldValue.serverTimestamp() });
     }
     currentUserData = (await ref.get()).data();
     if (currentUserData && currentUserData.banned) {
@@ -16285,13 +16256,11 @@ auth.onAuthStateChanged(async user => {
     }
     const deviceResult = await registerCurrentDevice(ref);
     currentUserData = (await ref.get()).data();
-    // Owner access is checked against Supabase app_roles; the browser cannot self-assign it.
+    // Bind the reserved owner email to its Firebase UID the first time it signs in.
+    // A different existing owner is never overwritten automatically.
     try {
       await bootstrapPrimaryOwner();
       currentUserData = (await ref.get()).data();
-      const ownerRoleRefresh = await supabaseClient.from('app_roles').select('role')
-        .eq('user_id', user.uid).eq('role', 'owner').maybeSingle();
-      if (!ownerRoleRefresh.error && currentUserData) currentUserData.isAppOwner = !!ownerRoleRefresh.data;
     } catch (ownerErr) {
       console.warn('Owner bootstrap skipped:', ownerErr);
     }
@@ -16896,11 +16865,7 @@ async function runSearch(term, seq, rawQuery) {
     const users = usersSnap.docs.filter(d => d.id !== currentUser.uid);
     const groupDocsById = new Map();
     [...groupsSnap.docs, ...groupsByHandleSnap.docs].forEach(d => groupDocsById.set(d.id, d));
-    const groupCandidates = await Promise.all(Array.from(groupDocsById.values()).map(async d => {
-      const full = await db.collection('groups').doc(d.id).get().catch(() => null);
-      return full && full._table === 'documents' ? full : d;
-    }));
-    const groups = groupCandidates.filter(d => {
+    const groups = Array.from(groupDocsById.values()).filter(d => {
       const data = d.data();
       return (data.members || []).includes(currentUser.uid) || data.isChannel;
     });
@@ -16914,28 +16879,23 @@ async function runSearch(term, seq, rawQuery) {
       const g = doc.data();
       const isMember = (g.members || []).includes(currentUser.uid);
       const label = g.isChannel ? 'Channel' : 'Group';
-      const memberCount = Number(g.memberCount || (g.members || []).length || 0);
-      const countText = g.isChannel ? `${memberCount} subscribers` : `${memberCount} members`;
+      const countText = g.isChannel ? `${(g.members||[]).length} subscribers` : `${(g.members||[]).length} members`;
       const subText = g.handle ? `@${g.handle} · ${countText}` : countText;
       const row = buildUserRow({username: g.name, photoURL: g.photoURL, verified: g.verified, isChannel: g.isChannel}, subText, false, null, true, label);
       row.addEventListener('click', async () => {
         recordSearchHistory(rawQuery || term, { name: g.name, kind: g.isChannel ? 'channel' : 'group' });
-        let groupForOpen = g;
         if (!isMember) {
-          const { data: joinedResult, error: joinError } = await supabaseClient.rpc('join_public_group', { p_group_id: doc.id });
-          if (joinError) { showToast('Could not join channel: ' + friendlyError(joinError)); return; }
-          if (!joinedResult || !joinedResult.length) { showToast('This public channel is not available.'); return; }
-          const joined = await db.collection('groups').doc(doc.id).get();
-          if (joined.exists && joined._table === 'documents') groupForOpen = joined.data();
+          await db.collection('groups').doc(doc.id).update({ members: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) });
+          g.members = [...(g.members||[]), currentUser.uid];
         }
-        openGroupChat(doc.id, groupForOpen);
+        openGroupChat(doc.id, g);
       });
       searchResultsEl.appendChild(row);
     });
 
     users.forEach(doc => {
       const u = doc.data();
-      const row = buildUserRow(u, u.bio || ('@' + (u.username || 'user')), false);
+      const row = buildUserRow(u, u.email || '', false);
       row.addEventListener('click', () => {
         recordSearchHistory(rawQuery || term, { name: u.username, kind: 'person' });
         openChatWith(u);
@@ -17307,15 +17267,15 @@ async function openChatWith(partnerData) {
   if (!chatSnap.exists) {
     await chatRef.set({
       participants: [currentUser.uid, partnerData.uid],
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-      lastMessage: '', lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      lastMessage: '', lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
     });
   }
 
   // Reset own unread count and set lastReadAt
   chatRef.update({
     [`unreadCounts.${currentUser.uid}`]: 0,
-    [`lastReadAt.${currentUser.uid}`]: supabaseCompat.firestore.FieldValue.serverTimestamp()
+    [`lastReadAt.${currentUser.uid}`]: firebase.firestore.FieldValue.serverTimestamp()
   }).catch(()=>{});
 
   // Listen for partner's lastReadAt (read receipts)
@@ -17493,7 +17453,7 @@ async function openGroupChat(groupId, groupData) {
   // Reset own unread + set lastReadAt for group
   db.collection('groups').doc(groupId).update({
     [`unreadCounts.${currentUser.uid}`]: 0,
-    [`lastReadAt.${currentUser.uid}`]: supabaseCompat.firestore.FieldValue.serverTimestamp()
+    [`lastReadAt.${currentUser.uid}`]: firebase.firestore.FieldValue.serverTimestamp()
   }).catch(()=>{});
 
   // Listen to pinned message for channels
@@ -17916,7 +17876,7 @@ async function saveMessageToSaved(msg, msgId, chatId, isGroup) {
       category: msg.category || 'general',
       senderUsername: msg.senderUsername || '', originalChatId: chatId || null,
       originalMsgId: msgId || null, savedSourceName: sourceName,
-      savedAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      savedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     await db.collection('users').doc(currentUser.uid).collection('savedMessages').add(data);
     showToast('Message saved');
@@ -17968,7 +17928,7 @@ async function addAvenixNotification({ title, body, type, meta, priority, broadc
       type: type || 'login',
       meta: meta || '',
       priority: priority || 'normal',
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       readBy: {}
     };
     if (broadcastId) notifData.broadcastId = broadcastId;
@@ -18245,7 +18205,7 @@ function avenixNotifyLogout() {
     type: 'sessionend',
     meta: `${device.kind || 'Device'} · ${new Date().toLocaleString()}`,
     priority: 'normal',
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     readBy: {}
   };
   db.collection('users').doc(currentUser.uid).collection('avenixNotifications').add(notifData).catch(() => {});
@@ -18397,8 +18357,8 @@ async function forwardMessageTo(msg, targetItem) {
     if (!chatSnap.exists) {
       await chatRef.set({
         participants: [currentUser.uid, targetItem.partner.uid],
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-        lastMessage: '', lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        lastMessage: '', lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     }
   }
@@ -18411,7 +18371,7 @@ async function forwardMessageTo(msg, targetItem) {
     hashtags: msg.hashtags || extractHashtags(fwdText),
     category: msg.category || 'general',
     senderId: currentUser.uid, senderUsername: currentUserData.username,
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     forwardedFrom: msg.senderUsername || msg.savedSourceName || 'Unknown'
   };
   // Forwarded polls stay votable: copy the definition but start the tally fresh.
@@ -18430,12 +18390,12 @@ async function forwardMessageTo(msg, targetItem) {
   const ref = db.collection(col).doc(targetId);
   if (targetId === activeChatId) forceScrollNextSnapshot = true;
   await ref.collection('messages').add(msgData);
-  const updateData = { lastMessage: fwdText, lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp() };
+  const updateData = { lastMessage: fwdText, lastMessageAt: firebase.firestore.FieldValue.serverTimestamp() };
   if (!isGroupTarget) {
-    updateData[`unreadCounts.${targetItem.partner.uid}`] = supabaseCompat.firestore.FieldValue.increment(1);
+    updateData[`unreadCounts.${targetItem.partner.uid}`] = firebase.firestore.FieldValue.increment(1);
   } else {
     (targetItem.group.members || []).forEach(uid => {
-      if (uid !== currentUser.uid) updateData[`unreadCounts.${uid}`] = supabaseCompat.firestore.FieldValue.increment(1);
+      if (uid !== currentUser.uid) updateData[`unreadCounts.${uid}`] = firebase.firestore.FieldValue.increment(1);
     });
   }
   await ref.update(updateData).catch(()=>{});
@@ -19276,7 +19236,7 @@ function renderMessage(msg, msgId, chatId, isGroup) {
       // Delayed to avoid excessive writes on initial load
       setTimeout(() => {
         db.collection('groups').doc(chatId).collection('messages').doc(msgId)
-          .update({ views: supabaseCompat.firestore.FieldValue.arrayUnion(currentUser.uid) })
+          .update({ views: firebase.firestore.FieldValue.arrayUnion(currentUser.uid) })
           .catch(() => {});
       }, 500);
     }
@@ -19916,7 +19876,7 @@ pinnedBarClose.addEventListener('click', async (e) => {
   e.stopPropagation();
   if (!activeChatId || !activeChatIsChannel || !activeChatCanPin) return;
   try {
-    await db.collection('groups').doc(activeChatId).update({ pinnedMessageId: supabaseCompat.firestore.FieldValue.delete(), pinnedMessageText: supabaseCompat.firestore.FieldValue.delete() });
+    await db.collection('groups').doc(activeChatId).update({ pinnedMessageId: firebase.firestore.FieldValue.delete(), pinnedMessageText: firebase.firestore.FieldValue.delete() });
     showToast('Message unpinned');
   } catch(err) { console.error('Unpin error:', err); }
 });
@@ -20096,10 +20056,10 @@ async function refreshLastMessage(chatId, isGroup) {
     const ref = db.collection(col).doc(chatId);
     const snap = await ref.collection('messages').orderBy('createdAt','desc').limit(1).get();
     if (snap.empty) {
-      await ref.update({ lastMessage: '', lastMessageAt: supabaseCompat.firestore.FieldValue.delete() });
+      await ref.update({ lastMessage: '', lastMessageAt: firebase.firestore.FieldValue.delete() });
     } else {
       const last = snap.docs[0].data();
-      await ref.update({ lastMessage: getChatMessagePreview(last), lastMessageAt: last.createdAt || supabaseCompat.firestore.FieldValue.serverTimestamp() });
+      await ref.update({ lastMessage: getChatMessagePreview(last), lastMessageAt: last.createdAt || firebase.firestore.FieldValue.serverTimestamp() });
     }
   } catch(err) { console.error('refreshLastMessage error:', err); }
 }
@@ -20115,7 +20075,7 @@ function setTypingState(isTyping) {
   if (!activeChatId || isSavedMessagesView) return;
   const col = activeChatIsGroup ? 'groups' : 'chats';
   const ref = db.collection(col).doc(activeChatId);
-  const updateData = { [`typing.${currentUser.uid}`]: isTyping ? supabaseCompat.firestore.FieldValue.serverTimestamp() : supabaseCompat.firestore.FieldValue.delete() };
+  const updateData = { [`typing.${currentUser.uid}`]: isTyping ? firebase.firestore.FieldValue.serverTimestamp() : firebase.firestore.FieldValue.delete() };
   if (activeChatIsGroup && isTyping && currentUserData) {
     updateData[`typingNames.${currentUser.uid}`] = currentUserData.username;
   }
@@ -20232,14 +20192,14 @@ messageForm.addEventListener('submit', async e => {
     senderId: currentUser.uid,
     senderUsername: currentUserData.username,
     senderVerifiedGold: !!(currentUserData && currentUserData.verifiedGold),
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     type: 'text',
     hashtags: extractHashtags(text),
     category: activeMessageCategory
   };
   if (activeSelfDestructSeconds > 0) {
     msgData.selfDestructSeconds = activeSelfDestructSeconds;
-    msgData.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
+    msgData.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
   }
   if (replyToMsg) {
     msgData.replyTo = { ...replyToMsg };
@@ -20250,17 +20210,17 @@ messageForm.addEventListener('submit', async e => {
     const ref = db.collection(col).doc(activeChatId);
     forceScrollNextSnapshot = true;
     await ref.collection('messages').add(msgData);
-    const updateData = { lastMessage: text, lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp() };
+    const updateData = { lastMessage: text, lastMessageAt: firebase.firestore.FieldValue.serverTimestamp() };
     // Increment unread for recipients
     if (!activeChatIsGroup) {
       // Private chat: increment partner's unread
       const partnerUid = (activeChatPartner && activeChatPartner.uid) || null;
-      if (partnerUid) updateData[`unreadCounts.${partnerUid}`] = supabaseCompat.firestore.FieldValue.increment(1);
+      if (partnerUid) updateData[`unreadCounts.${partnerUid}`] = firebase.firestore.FieldValue.increment(1);
     } else {
       // Group/channel: increment all members except sender
       const members = (activeChatPartner && activeChatPartner.members) || [];
       members.forEach(uid => {
-        if (uid !== currentUser.uid) updateData[`unreadCounts.${uid}`] = supabaseCompat.firestore.FieldValue.increment(1);
+        if (uid !== currentUser.uid) updateData[`unreadCounts.${uid}`] = firebase.firestore.FieldValue.increment(1);
       });
     }
     await ref.update(updateData);
@@ -20541,7 +20501,7 @@ async function clearActiveChatHistory() {
     // Clear last message
     await ref.update({
       lastMessage: '🗑️ Chat history cleared',
-      lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
     });
 
     showToast('🗑️ Chat history cleared successfully');
@@ -20872,7 +20832,7 @@ async function doSendFile(file, caption, startTime, endTime) {
       fileURL: url,
       senderId: currentUser.uid,
       senderUsername: currentUserData.username,
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       hashtags: extractHashtags(caption || file.name),
       category: activeMessageCategory
     };
@@ -20882,7 +20842,7 @@ async function doSendFile(file, caption, startTime, endTime) {
     }
     if (activeSelfDestructSeconds > 0) {
       msgData.selfDestructSeconds = activeSelfDestructSeconds;
-      msgData.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
+      msgData.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
     }
     if (replyToMsg) { msgData.replyTo = { ...replyToMsg }; clearReply(); }
 
@@ -20894,13 +20854,13 @@ async function doSendFile(file, caption, startTime, endTime) {
     await ref.collection('messages').add(msgData);
     
     const preview = caption ? '📎 ' + caption : 'Attachment: ' + file.name;
-    const fileUpdate = { lastMessage: preview, lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp() };
+    const fileUpdate = { lastMessage: preview, lastMessageAt: firebase.firestore.FieldValue.serverTimestamp() };
     if (!activeChatIsGroup) {
       const pUid = activeChatPartner && activeChatPartner.uid;
-      if (pUid) fileUpdate[`unreadCounts.${pUid}`] = supabaseCompat.firestore.FieldValue.increment(1);
+      if (pUid) fileUpdate[`unreadCounts.${pUid}`] = firebase.firestore.FieldValue.increment(1);
     } else {
       const members = (activeChatPartner && activeChatPartner.members) || [];
-      members.forEach(uid => { if (uid !== currentUser.uid) fileUpdate[`unreadCounts.${uid}`] = supabaseCompat.firestore.FieldValue.increment(1); });
+      members.forEach(uid => { if (uid !== currentUser.uid) fileUpdate[`unreadCounts.${uid}`] = firebase.firestore.FieldValue.increment(1); });
     }
     await ref.update(fileUpdate);
   } catch(err) { alert('Failed to upload file: ' + friendlyError(err)); }
@@ -21085,13 +21045,13 @@ async function sendLocation() {
         senderId: currentUser.uid,
         senderUsername: currentUserData.username,
         senderVerifiedGold: !!(currentUserData && currentUserData.verifiedGold),
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         category: activeMessageCategory
       };
 
       if (activeSelfDestructSeconds > 0) {
         msgData.selfDestructSeconds = activeSelfDestructSeconds;
-        msgData.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
+        msgData.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
       }
       if (replyToMsg) { msgData.replyTo = { ...replyToMsg }; clearReply(); }
 
@@ -21101,15 +21061,15 @@ async function sendLocation() {
         await ref.collection('messages').add(msgData);
         const locUpdate = {
           lastMessage: '📍 Location shared',
-          lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+          lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
         };
         if (!activeChatIsGroup) {
           const pUid = activeChatPartner && activeChatPartner.uid;
-          if (pUid) locUpdate['unreadCounts.' + pUid] = supabaseCompat.firestore.FieldValue.increment(1);
+          if (pUid) locUpdate['unreadCounts.' + pUid] = firebase.firestore.FieldValue.increment(1);
         } else {
           const members = (activeChatPartner && activeChatPartner.members) || [];
           members.forEach(uid => {
-            if (uid !== currentUser.uid) locUpdate['unreadCounts.' + uid] = supabaseCompat.firestore.FieldValue.increment(1);
+            if (uid !== currentUser.uid) locUpdate['unreadCounts.' + uid] = firebase.firestore.FieldValue.increment(1);
           });
         }
         await ref.update(locUpdate);
@@ -21643,7 +21603,7 @@ function buildPollCreator() {
       pollClosed: false,
       senderId: currentUser.uid,
       senderUsername: currentUserData.username,
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       hashtags: extractHashtags(question),
       category: activeMessageCategory
     };
@@ -21652,7 +21612,7 @@ function buildPollCreator() {
       if (exInput.value.trim()) data.pollExplanation = exInput.value.trim();
     }
     if (pollDraft.durationSeconds > 0) {
-      data.pollClosesAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + pollDraft.durationSeconds * 1000);
+      data.pollClosesAt = firebase.firestore.Timestamp.fromMillis(Date.now() + pollDraft.durationSeconds * 1000);
     }
 
     try {
@@ -21661,7 +21621,7 @@ function buildPollCreator() {
       await ref.collection('messages').add(data);
       await ref.update({
         lastMessage: (isQuiz ? 'Quiz: ' : 'Poll: ') + question,
-        lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+        lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       pollPanel.classList.add('hidden');
       showToast(isQuiz ? 'Quiz sent' : 'Poll sent');
@@ -21831,9 +21791,9 @@ function showCreateGroupModal() {
         members,
         adminRoles: { [currentUser.uid]: 'owner' },
         createdBy: currentUser.uid,
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         lastMessage: '',
-        lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
         photoURL,
         inviteCode: generateInviteCode()
       });
@@ -21992,9 +21952,9 @@ function showCreateChannelModal() {
         adminRoles: { [currentUser.uid]: 'owner' },
         isChannel: true,
         createdBy: currentUser.uid,
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         lastMessage: '',
-        lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        lastMessageAt: firebase.firestore.FieldValue.serverTimestamp(),
         photoURL,
         inviteCode: generateInviteCode()
       });
@@ -22238,9 +22198,9 @@ async function showChannelSettings(channelId, channelData) {
       rmBtn.addEventListener('click', async () => {
         if (!confirm(`Remove ${u.username} from channel?`)) return;
         await db.collection('groups').doc(channelId).update({
-          members: supabaseCompat.firestore.FieldValue.arrayRemove(u.uid),
-          admins: supabaseCompat.firestore.FieldValue.arrayRemove(u.uid),
-          [`adminRoles.${u.uid}`]: supabaseCompat.firestore.FieldValue.delete()
+          members: firebase.firestore.FieldValue.arrayRemove(u.uid),
+          admins: firebase.firestore.FieldValue.arrayRemove(u.uid),
+          [`adminRoles.${u.uid}`]: firebase.firestore.FieldValue.delete()
         });
         row.remove();
       });
@@ -22281,7 +22241,7 @@ async function showChannelSettings(channelId, channelData) {
             <div style="flex:1;font-size:13px;font-weight:600">${u.username}</div>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
           row.addEventListener('click', async () => {
-            await db.collection('groups').doc(channelId).update({ members: supabaseCompat.firestore.FieldValue.arrayUnion(u.uid) });
+            await db.collection('groups').doc(channelId).update({ members: firebase.firestore.FieldValue.arrayUnion(u.uid) });
             memberUids.push(u.uid);
             row.remove();
             addSearch.value = '';
@@ -22310,9 +22270,9 @@ async function showChannelSettings(channelId, channelData) {
         await batch.commit();
       } else {
         await db.collection('groups').doc(channelId).update({
-          members: supabaseCompat.firestore.FieldValue.arrayRemove(currentUser.uid),
-          admins: supabaseCompat.firestore.FieldValue.arrayRemove(currentUser.uid),
-          [`adminRoles.${currentUser.uid}`]: supabaseCompat.firestore.FieldValue.delete()
+          members: firebase.firestore.FieldValue.arrayRemove(currentUser.uid),
+          admins: firebase.firestore.FieldValue.arrayRemove(currentUser.uid),
+          [`adminRoles.${currentUser.uid}`]: firebase.firestore.FieldValue.delete()
         });
       }
       closeModal();
@@ -22478,9 +22438,9 @@ async function showGroupSettings(groupId, groupData) {
       rmBtn.addEventListener('click', async () => {
         if (!confirm(`Remove ${u.username} from group?`)) return;
         await db.collection('groups').doc(groupId).update({
-          members: supabaseCompat.firestore.FieldValue.arrayRemove(u.uid),
-          admins: supabaseCompat.firestore.FieldValue.arrayRemove(u.uid),
-          [`adminRoles.${u.uid}`]: supabaseCompat.firestore.FieldValue.delete()
+          members: firebase.firestore.FieldValue.arrayRemove(u.uid),
+          admins: firebase.firestore.FieldValue.arrayRemove(u.uid),
+          [`adminRoles.${u.uid}`]: firebase.firestore.FieldValue.delete()
         });
         row.remove();
       });
@@ -22522,7 +22482,7 @@ async function showGroupSettings(groupId, groupData) {
             <div style="flex:1;font-size:13px;font-weight:600">${u.username}</div>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
           row.addEventListener('click', async () => {
-            await db.collection('groups').doc(groupId).update({ members: supabaseCompat.firestore.FieldValue.arrayUnion(u.uid) });
+            await db.collection('groups').doc(groupId).update({ members: firebase.firestore.FieldValue.arrayUnion(u.uid) });
             memberUids.push(u.uid);
             row.remove();
             addSearch.value = '';
@@ -22553,9 +22513,9 @@ async function showGroupSettings(groupId, groupData) {
         await batch.commit();
       } else {
         await db.collection('groups').doc(groupId).update({
-          members: supabaseCompat.firestore.FieldValue.arrayRemove(currentUser.uid),
-          admins: supabaseCompat.firestore.FieldValue.arrayRemove(currentUser.uid),
-          [`adminRoles.${currentUser.uid}`]: supabaseCompat.firestore.FieldValue.delete()
+          members: firebase.firestore.FieldValue.arrayRemove(currentUser.uid),
+          admins: firebase.firestore.FieldValue.arrayRemove(currentUser.uid),
+          [`adminRoles.${currentUser.uid}`]: firebase.firestore.FieldValue.delete()
         });
       }
       closeModal();
@@ -24278,12 +24238,12 @@ async function doDeleteChat(chatId, type) {
       // Mark as deleted for this user only
       await db.collection('chats').doc(chatId).update({
         [`deletedBy.${currentUser.uid}`]: true,
-        [`archivedBy.${currentUser.uid}`]: supabaseCompat.firestore.FieldValue.delete()
+        [`archivedBy.${currentUser.uid}`]: firebase.firestore.FieldValue.delete()
       });
     } else {
       // Leave group
       await db.collection('groups').doc(chatId).update({
-        members: supabaseCompat.firestore.FieldValue.arrayRemove(currentUser.uid)
+        members: firebase.firestore.FieldValue.arrayRemove(currentUser.uid)
       });
     }
     if (activeChatId === chatId) {
@@ -24392,8 +24352,8 @@ async function updateUserOnlineStatus(isOnline) {
   if (!currentUser) return;
   const updates = { online: isOnline };
   if (!isOnline) {
-    updates.lastSeen = supabaseCompat.firestore.FieldValue.serverTimestamp();
-    updates[`connectedDevices.${getCurrentDeviceId()}.lastActive`] = supabaseCompat.firestore.FieldValue.serverTimestamp();
+    updates.lastSeen = firebase.firestore.FieldValue.serverTimestamp();
+    updates[`connectedDevices.${getCurrentDeviceId()}.lastActive`] = firebase.firestore.FieldValue.serverTimestamp();
   }
   db.collection('users').doc(currentUser.uid).update(updates).catch(()=>{});
 }
@@ -24578,13 +24538,13 @@ async function uploadAndSendVoice(audioBlob, duration) {
       senderId: currentUser.uid,
       senderUsername: currentUserData.username,
       senderVerifiedGold: !!(currentUserData && currentUserData.verifiedGold),
-      createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       category: activeMessageCategory
     };
 
     if (activeSelfDestructSeconds > 0) {
       msgData.selfDestructSeconds = activeSelfDestructSeconds;
-      msgData.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
+      msgData.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
     }
     if (replyToMsg) { msgData.replyTo = { ...replyToMsg }; clearReply(); }
 
@@ -24594,15 +24554,15 @@ async function uploadAndSendVoice(audioBlob, duration) {
 
     const updateData = {
       lastMessage: '🎤 Voice message',
-      lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (!activeChatIsGroup) {
       const pUid = activeChatPartner && activeChatPartner.uid;
-      if (pUid) updateData['unreadCounts.' + pUid] = supabaseCompat.firestore.FieldValue.increment(1);
+      if (pUid) updateData['unreadCounts.' + pUid] = firebase.firestore.FieldValue.increment(1);
     } else {
       const members = (activeChatPartner && activeChatPartner.members) || [];
       members.forEach(uid => {
-        if (uid !== currentUser.uid) updateData['unreadCounts.' + uid] = supabaseCompat.firestore.FieldValue.increment(1);
+        if (uid !== currentUser.uid) updateData['unreadCounts.' + uid] = firebase.firestore.FieldValue.increment(1);
       });
     }
     await ref.update(updateData);
@@ -24996,13 +24956,13 @@ async function sendGif(gifData) {
     gifDescription: gifDesc,
     senderId: currentUser.uid,
     senderUsername: currentUserData.username,
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     category: activeMessageCategory
   };
 
   if (activeSelfDestructSeconds > 0) {
     msgData.selfDestructSeconds = activeSelfDestructSeconds;
-    msgData.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
+    msgData.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + activeSelfDestructSeconds * 1000);
   }
   if (replyToMsg) { msgData.replyTo = { ...replyToMsg }; clearReply(); }
 
@@ -25012,14 +24972,14 @@ async function sendGif(gifData) {
     await ref.collection('messages').add(msgData);
     const updateData = {
       lastMessage: '🎞️ GIF',
-      lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (!activeChatIsGroup) {
       const pUid = activeChatPartner && activeChatPartner.uid;
-      if (pUid) updateData['unreadCounts.' + pUid] = supabaseCompat.firestore.FieldValue.increment(1);
+      if (pUid) updateData['unreadCounts.' + pUid] = firebase.firestore.FieldValue.increment(1);
     } else {
       (activeChatPartner && activeChatPartner.members || []).forEach(uid => {
-        if (uid !== currentUser.uid) updateData['unreadCounts.' + uid] = supabaseCompat.firestore.FieldValue.increment(1);
+        if (uid !== currentUser.uid) updateData['unreadCounts.' + uid] = firebase.firestore.FieldValue.increment(1);
       });
     }
     await ref.update(updateData);
@@ -25204,14 +25164,14 @@ function buildSchedulePicker() {
     try {
       await db.collection('scheduledMessages').add({
         text: text,
-        scheduledAt: supabaseCompat.firestore.Timestamp.fromDate(scheduledTime),
+        scheduledAt: firebase.firestore.Timestamp.fromDate(scheduledTime),
         chatId: activeChatId,
         isGroup: activeChatIsGroup,
         senderId: currentUser.uid,
         senderUsername: currentUserData.username,
         category: activeMessageCategory,
         selfDestructSeconds: activeSelfDestructSeconds,
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
         sent: false
       });
 
@@ -25263,8 +25223,8 @@ async function claimScheduledMessage(scheduleRef) {
     const data = fresh.data();
     transaction.update(scheduleRef, {
       sent: true,
-      sentAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
-      processingAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      sentAt: firebase.firestore.FieldValue.serverTimestamp(),
+      processingAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     return data;
   });
@@ -25274,7 +25234,7 @@ async function claimScheduledMessage(scheduleRef) {
 async function processScheduledMessages() {
   if (!currentUser) return;
   try {
-    const now = supabaseCompat.firestore.Timestamp.now();
+    const now = firebase.firestore.Timestamp.now();
     const snap = await db.collection('scheduledMessages')
       .where('senderId', '==', currentUser.uid)
       .where('sent', '==', false)
@@ -25292,14 +25252,14 @@ async function processScheduledMessages() {
           senderId: data.senderId,
           senderUsername: data.senderUsername,
           senderVerifiedGold: !!(currentUserData && currentUserData.verifiedGold),
-          createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           type: 'text',
           hashtags: extractHashtags(data.text || ''),
           category: data.category || 'general'
         };
         if (data.selfDestructSeconds > 0) {
           scheduledMessage.selfDestructSeconds = data.selfDestructSeconds;
-          scheduledMessage.expiresAt = supabaseCompat.firestore.Timestamp.fromMillis(Date.now() + data.selfDestructSeconds * 1000);
+          scheduledMessage.expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + data.selfDestructSeconds * 1000);
         }
         await ref.collection('messages').add(scheduledMessage);
 
@@ -25307,24 +25267,24 @@ async function processScheduledMessages() {
         const parent = parentSnap.exists ? parentSnap.data() : {};
         const updateData = {
           lastMessage: data.text,
-          lastMessageAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+          lastMessageAt: firebase.firestore.FieldValue.serverTimestamp()
         };
         if (data.isGroup) {
           (parent.members || []).forEach(memberUid => {
-            if (memberUid !== data.senderId) updateData['unreadCounts.' + memberUid] = supabaseCompat.firestore.FieldValue.increment(1);
+            if (memberUid !== data.senderId) updateData['unreadCounts.' + memberUid] = firebase.firestore.FieldValue.increment(1);
           });
         } else {
           const recipientUid = (parent.participants || []).find(memberUid => memberUid !== data.senderId);
-          if (recipientUid) updateData['unreadCounts.' + recipientUid] = supabaseCompat.firestore.FieldValue.increment(1);
+          if (recipientUid) updateData['unreadCounts.' + recipientUid] = firebase.firestore.FieldValue.increment(1);
         }
         await ref.update(updateData);
-        await doc.ref.update({ processingAt: supabaseCompat.firestore.FieldValue.delete() });
+        await doc.ref.update({ processingAt: firebase.firestore.FieldValue.delete() });
       } catch (err) {
         // Allow a later interval to retry if sending failed after the claim.
         await doc.ref.update({
           sent: false,
-          sentAt: supabaseCompat.firestore.FieldValue.delete(),
-          processingAt: supabaseCompat.firestore.FieldValue.delete(),
+          sentAt: firebase.firestore.FieldValue.delete(),
+          processingAt: firebase.firestore.FieldValue.delete(),
           lastError: String(err && err.message || 'Send failed').slice(0, 180)
         }).catch(() => {});
         console.error('Scheduled message send failed:', err);
@@ -26136,15 +26096,15 @@ async function sendArticleMessage() {
   const sendBtn = document.getElementById('article-send'); if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending…'; }
   try {
     const col = activeChatIsGroup ? 'groups' : 'chats';
-    const msgData = { type:'article', articleTitle:title, articleContent:content, articleCoverURL:articleComposerState.coverURL || '', articleExcerpt:textOnly.slice(0,280), text:[title,textOnly].filter(Boolean).join(' — ').slice(0,800), senderId:currentUser.uid, senderUsername:currentUserData.username, senderVerifiedGold:!!(currentUserData && currentUserData.verifiedGold), createdAt:supabaseCompat.firestore.FieldValue.serverTimestamp(), hashtags:extractHashtags(title + ' ' + textOnly), category:activeMessageCategory };
-    if (activeSelfDestructSeconds > 0) { msgData.selfDestructSeconds=activeSelfDestructSeconds; msgData.expiresAt=supabaseCompat.firestore.Timestamp.fromMillis(Date.now()+activeSelfDestructSeconds*1000); }
+    const msgData = { type:'article', articleTitle:title, articleContent:content, articleCoverURL:articleComposerState.coverURL || '', articleExcerpt:textOnly.slice(0,280), text:[title,textOnly].filter(Boolean).join(' — ').slice(0,800), senderId:currentUser.uid, senderUsername:currentUserData.username, senderVerifiedGold:!!(currentUserData && currentUserData.verifiedGold), createdAt:firebase.firestore.FieldValue.serverTimestamp(), hashtags:extractHashtags(title + ' ' + textOnly), category:activeMessageCategory };
+    if (activeSelfDestructSeconds > 0) { msgData.selfDestructSeconds=activeSelfDestructSeconds; msgData.expiresAt=firebase.firestore.Timestamp.fromMillis(Date.now()+activeSelfDestructSeconds*1000); }
     if (replyToMsg) { msgData.replyTo={...replyToMsg}; clearReply(); }
     const ref = db.collection(col).doc(activeChatId);
     forceScrollNextSnapshot = true;
     await ref.collection('messages').add(msgData);
-    const updateData = { lastMessage:'📝 Article: ' + title, lastMessageAt:supabaseCompat.firestore.FieldValue.serverTimestamp() };
-    if (!activeChatIsGroup) { const uid=activeChatPartner && activeChatPartner.uid; if (uid) updateData['unreadCounts.'+uid]=supabaseCompat.firestore.FieldValue.increment(1); }
-    else (activeChatPartner && activeChatPartner.members || []).forEach(uid => { if (uid !== currentUser.uid) updateData['unreadCounts.'+uid]=supabaseCompat.firestore.FieldValue.increment(1); });
+    const updateData = { lastMessage:'📝 Article: ' + title, lastMessageAt:firebase.firestore.FieldValue.serverTimestamp() };
+    if (!activeChatIsGroup) { const uid=activeChatPartner && activeChatPartner.uid; if (uid) updateData['unreadCounts.'+uid]=firebase.firestore.FieldValue.increment(1); }
+    else (activeChatPartner && activeChatPartner.members || []).forEach(uid => { if (uid !== currentUser.uid) updateData['unreadCounts.'+uid]=firebase.firestore.FieldValue.increment(1); });
     await ref.update(updateData);
     articleClearDraft(); articleCloseComposer(false); showToast('Article sent');
   } catch (err) { showToast('Failed to send article: ' + friendlyError(err)); if (sendBtn) { sendBtn.disabled=false; sendBtn.innerHTML=articleIcon('send',15)+' Send article'; } }
@@ -26425,7 +26385,7 @@ async function publishAppUpdate({ version, changelog }) {
     active: true,
     publishedBy: currentUser.uid,
     publisherName: (currentUserData && currentUserData.username) || 'Owner',
-    publishedAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+    publishedAt: firebase.firestore.FieldValue.serverTimestamp()
   };
   await db.collection('config').doc('appRelease').set(payload, { merge: true });
   const local = { ...payload, publishedAt: null };
@@ -26444,7 +26404,7 @@ async function publishServiceMessage(message) {
     active: true,
     senderUid: currentUser.uid,
     senderName: (currentUserData && currentUserData.username) || 'Owner',
-    createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp(),
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     createdAtMs: Date.now()
   };
   await db.collection('config').doc('serviceBroadcast').set(payload);
@@ -27305,7 +27265,7 @@ async function switchToSavedAccount(account) {
   try {
     if (currentUser) await db.collection('users').doc(currentUser.uid).update({
       online: false,
-      lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastSeen: firebase.firestore.FieldValue.serverTimestamp()
     });
   } catch (_) {}
   try { await auth.signOut(); } catch (_) {}
@@ -27320,7 +27280,7 @@ async function startAddAccountFlow() {
   try {
     if (currentUser) await db.collection('users').doc(currentUser.uid).update({
       online: false,
-      lastSeen: supabaseCompat.firestore.FieldValue.serverTimestamp()
+      lastSeen: firebase.firestore.FieldValue.serverTimestamp()
     });
   } catch (_) {}
   try { await auth.signOut(); } catch (_) {}
@@ -27788,7 +27748,7 @@ function showReportBugModal() {
         reportedByName: (currentUserData && currentUserData.username) || null,
         reportedByEmail: (currentUser && currentUser.email) || null,
         status: 'open',
-        createdAt: supabaseCompat.firestore.FieldValue.serverTimestamp()
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
       closeModal();
       showToast('Thanks! Your report was sent.');
@@ -28215,4 +28175,5 @@ document.addEventListener('visibilitychange', () => {
 })();
 </script>
 
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65567a5bb0513c9',t:'MTc5NjQ5ODM5MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65567a5bb0513c9',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
